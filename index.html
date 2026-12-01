@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwaraLens: see your raga as you sing it</title>
+<meta name="description" content="Sing or play and watch your swaras appear on a live melody river. In-browser pitch detection for Hindustani ragas (Yaman, Bhairav, Bhupali, Durga, Kafi). No server, no sign-up.">
+<meta name="theme-color" content="#0a0c16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c16'/%3E%3Cpath d='M4 20c4-10 8 8 12-2s8 6 12-6' fill='none' stroke='%23f5c04a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 20c4-10 8 8 12-2s8 6 12-6" fill="none" stroke="#f5c04a" stroke-width="3" stroke-linecap="round"/></svg><b>SwaraLens</b><span class="tag">see your raga as you sing it</span></div>
+  <div class="selectors">
+    <label>Raga <select id="raga"></select></label>
+    <label>Sa <select id="sa" title="Your tonic (Sa)"></select></label>
+    <label>Tuning <select id="tuning"><option value="just">Just intonation</option><option value="equal">Equal (harmonium)</option></select></label>
+    <label>Mic gate <input id="gate" type="range" min="1" max="40" value="8" aria-label="Microphone sensitivity gate"></label>
+  </div>
+  <div class="topbtns">
+    <button id="btnPresent" title="Presenter mode (P)">Presenter</button>
+    <button id="btnFull" title="Fullscreen (F)">Fullscreen</button>
+    <button id="btnHelp" title="About / help (?)">?</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage">
+    <canvas id="river" aria-label="Melody river: your pitch over time against the raga's swaras" role="img"></canvas>
+    <div id="banner" class="banner" role="alert" aria-live="assertive"></div>
+    <div id="overlayHint" class="overlayHint">Press <b>Start mic</b> or choose a <b>demo</b> to watch the river draw itself.</div>
+  </section>
+  <aside class="side">
+    <div class="now">
+      <div id="bigSwara" class="bigSwara">-</div>
+      <div id="bigCents" class="bigCents">&nbsp;</div>
+      <div class="meter" aria-hidden="true"><div class="mid"></div><div id="needle" class="needle"></div><span class="l">flat</span><span class="r">sharp</span></div>
+      <div id="chips" class="chips"></div>
+    </div>
+    <div class="card" id="ragaCard"></div>
+    <div class="card" id="stats"></div>
+  </aside>
+</main>
+
+<section class="notesStrip" aria-label="Recent notes"><div id="strip"></div></section>
+
+<footer class="controls">
+  <button id="btnMic" class="primary">Start mic</button>
+  <div class="group" role="group" aria-label="Demo recordings">
+    <span class="gl">Demos (no mic needed)</span>
+    <button class="demo" data-i="0">1 · Yaman clean</button>
+    <button class="demo" data-i="1">2 · Bhupali slips</button>
+    <button class="demo" data-i="2">3 · Bhairav meend</button>
+  </div>
+  <button id="btnRef" title="Play the reference phrase for this raga (R)">Play reference phrase</button>
+  <button id="btnDrone" aria-pressed="false" title="Tanpura drone on/off (D). Use headphones with the mic.">Drone: off</button>
+  <button id="btnSa" title="Hold your Sa for 2 seconds to set it">Set Sa from voice</button>
+  <button id="btnStop">Stop</button>
+  <button id="btnClear">Clear</button>
+  <button id="btnExport" class="accent">Export session image</button>
+</footer>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+
+<dialog id="help">
+  <h2>SwaraLens</h2>
+  <p>Sing, hum or play one melody line. SwaraLens finds your pitch in real time (YIN algorithm, in your browser), maps it to swaras relative to your <b>Sa</b>, and shows it on a scrolling river over the selected raga's allowed notes. Notes outside the raga (<i>varjit</i>) flash red once you hold them; slides between notes are shown as <i>meend</i>.</p>
+  <ul>
+    <li>Pick a raga and set Sa (or hold your Sa and press <b>Set Sa from voice</b>).</li>
+    <li>Use <b>headphones</b> if you play the drone with the mic on. Quiet room, mic 15-30 cm away.</li>
+    <li>Shortcuts: <kbd>Space</kbd> mic, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> demos, <kbd>R</kbd> reference phrase, <kbd>D</kbd> drone, <kbd>P</kbd> presenter, <kbd>F</kbd> fullscreen, <kbd>E</kbd> export, <kbd>C</kbd> clear.</li>
+    <li>Demos are synthetic voices generated in code (not real recordings). Audio never leaves your device.</li>
+    <li>This is a practice aid, not a substitute for a teacher. Raga details follow common Bhatkhande-school references; gharanas differ.</li>
+  </ul>
+  <p class="small">Built with Claude Code and Codex; the team reviewed, directed and tested all code.</p>
+  <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

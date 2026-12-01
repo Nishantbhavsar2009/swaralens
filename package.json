@@ -1,0 +1,17 @@
+{
+  "name": "swaralens",
+  "version": "1.0.0",
+  "description": "See your raga as you sing it: real-time in-browser pitch detection mapped to swaras.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "accuracy": "node scripts/accuracy.mjs",
+    "demos": "node scripts/make-demos.mjs",
+    "start": "python3 -m http.server 8080"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

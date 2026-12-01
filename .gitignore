@@ -1,0 +1,7 @@
+node_modules/
+.env
+.vercel/
+BRIEF.md
+NOTES.md
+SUBMISSION_PACKAGE.md
+.DS_Store

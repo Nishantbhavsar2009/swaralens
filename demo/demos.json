@@ -1,0 +1,26 @@
+[
+  {
+    "file": "yaman-clean.wav",
+    "raga": "yaman",
+    "title": "Yaman, a clean phrase",
+    "blurb": "Synthetic voice sings a Yaman phrase: every note should stay green.",
+    "sa": 146.83,
+    "seconds": 12.4
+  },
+  {
+    "file": "bhupali-slips.wav",
+    "raga": "bhupali",
+    "title": "Bhupali, with two mistakes",
+    "blurb": "Deliberate Ma slip (varjit, flashes red) and a Ga sung 32 cents flat (amber).",
+    "sa": 146.83,
+    "seconds": 10.4
+  },
+  {
+    "file": "bhairav-meend.wav",
+    "raga": "bhairav",
+    "title": "Bhairav, meend and andolan",
+    "blurb": "Slow glides between notes and oscillation on komal Re and Dha.",
+    "sa": 146.83,
+    "seconds": 12.2
+  }
+]

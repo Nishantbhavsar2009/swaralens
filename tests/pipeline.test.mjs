@@ -75,3 +75,41 @@ test('tanpura loop and wav encoding sane', () => {
   assert.equal(wav.length, 44 + 2000);
   assert.equal(String.fromCharCode(...wav.subarray(0, 4)), 'RIFF');
 });
+
+// ---- review regression tests (M1, M2) ----
+test('M1: an abrupt voiced step (Sa -> Ga, no intermediate pitches) is NOT a meend', () => {
+  for (const fps of [60, 30]) {
+    const frames = Array.from({ length: 2 * fps }, (_, i) => ({ t: i / fps, cents: i < fps ? 0 : slotCents(4, 0, 'just') }));
+    const a = analyzeFrames(frames, RAGAS.yaman, { tuning: 'just' });
+    assert.equal(a.notes.length, 2); assert.equal(a.meends.length, 0, `fps ${fps}`);
+  }
+});
+test('M1: a step with only one in-between frame is not a meend; a sampled monotone glide is', () => {
+  const fps = 60, c = (i) => (i < 60 ? 0 : i === 60 ? 190 : slotCents(4, 0, 'just'));
+  const one = analyzeFrames(Array.from({ length: 120 }, (_, i) => ({ t: i / fps, cents: c(i) })), RAGAS.yaman, { tuning: 'just' });
+  assert.equal(one.meends.length, 0);
+  const glide = Array.from({ length: 140 }, (_, i) => ({ t: i / fps, cents: i < 60 ? 0 : i >= 80 ? slotCents(4, 0, 'just') : ((i - 60) / 20) * slotCents(4, 0, 'just') }));
+  const g = analyzeFrames(glide, RAGAS.yaman, { tuning: 'just' });
+  assert.equal(g.meends.length, 1);
+});
+test('M1: a zig-zag between two notes is not a meend', () => {
+  const t = slotCents(4, 0, 'just'), mid = [100, 300, 120, 330, 150];
+  const frames = []; let i = 0;
+  for (; i < 60; i++) frames.push({ t: i / 60, cents: 0 });
+  for (const m of mid) frames.push({ t: i++ / 60, cents: m });
+  for (let k = 0; k < 60; k++) frames.push({ t: i++ / 60, cents: t });
+  assert.equal(analyzeFrames(frames, RAGAS.yaman, { tuning: 'just' }).meends.length, 0);
+});
+test('M2: slow ~1 Hz oscillation is detected as slow and not penalised as unsteady', () => {
+  const sig = renderMelody([ev(1, 0, 4.0, { vib: 24, glide: 0.02 })], SA, SR, { vibRate: 1 });
+  const a = analyzeFrames(track(sig), RAGAS.bhairav, { tuning: 'just' });
+  assert.equal(a.notes.length, 1);
+  const v = a.notes[0].vibrato;
+  assert.ok(v && v.kind === 'slow', 'slow oscillation: ' + JSON.stringify(v));
+  assert.ok(v.rate > 0.6 && v.rate < 1.6);
+  assert.equal(a.notes[0].steadiness, null);
+});
+test('M2: ~5.5 Hz oscillation is classed fast; steady note has none', () => {
+  const sig = renderMelody([ev(7, 0, 2.0, { vib: 25, glide: 0.02 })], SA, SR, { vibRate: 5.5 });
+  assert.equal(analyzeFrames(track(sig), RAGAS.yaman, { tuning: 'just' }).notes[0].vibrato.kind, 'fast');
+});

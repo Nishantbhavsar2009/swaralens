@@ -1,16 +1,18 @@
 // Headless smoke test: node scripts/smoke.mjs <baseUrl>   (uses bundled demo audio; fake mic = demo wav)
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = (process.argv[2] || 'http://127.0.0.1:8137').replace(/\/$/, '');
 const root = path.dirname(fileURLToPath(import.meta.url)) + '/..';
-const shots = path.join(root, 'shots'); mkdirSync(shots, { recursive: true });
+// Screenshots go to $SHOTS_DIR (default: a temp dir) so the committed shots/ are never overwritten by accident.
+const shots = process.env.SHOTS_DIR || path.join(tmpdir(), 'swaralens-smoke'); mkdirSync(shots, { recursive: true });
 const cache = path.join(homedir(), 'Library/Caches/ms-playwright');
+// Browser: set CHROME=/path/to/chrome, or install one with `npx playwright-core install chromium` (then we use Playwright's default).
 const guess = [`${cache}/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`];
-const exe = process.env.CHROME || guess.find(existsSync);
+const exe = process.env.CHROME || guess.find(existsSync) || undefined;
 const fakeWav = path.resolve(root, 'demo/yaman-clean.wav');
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: [
   '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fakeWav}`] });
@@ -55,8 +57,25 @@ await p.screenshot({ path: shots + '/06-reference-bhairav.png' });
 await p.selectOption('#raga', 'yaman'); await p.selectOption('#sa', { index: 2 }); await p.click('#btnMic'); await p.waitForTimeout(11000);
 s = await summary(p); ok('fake mic: notes detected', s && s.notes >= 6, JSON.stringify(s));
 await p.screenshot({ path: shots + '/07-mic.png' });
-// mobile
+// Demo 3: glides found, no false slips
+await p.click('.demo[data-i="2"]'); await p.waitForTimeout(13500);
+s = await summary(p); ok('demo bhairav: meends found, no slips', s && s.meends >= 2 && s.slips.length === 0, JSON.stringify(s));
+// M5 regression: Start mic -> Stop -> permission resolves later must NOT start a session
+const q = await newPage();
+await q.evaluate(() => { window.__tracksStopped = 0; window.__resolveMic = null;
+  navigator.mediaDevices.getUserMedia = () => new Promise((res) => { window.__resolveMic = () => { const c = new AudioContext(); const d = c.createMediaStreamDestination(); const st = d.stream; st.getTracks().forEach((t) => { const o = t.stop.bind(t); t.stop = () => { window.__tracksStopped++; o(); }; }); res(st); }; }); });
+await q.click('#btnMic'); await q.click('#btnStop'); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(600);
+const st1 = await q.evaluate(() => ({ running: window.__swara.running, source: window.__swara.source, stopped: window.__tracksStopped }));
+ok('M5: Stop cancels a pending mic start', !st1.running && st1.source === null && st1.stopped >= 1, JSON.stringify(st1));
+await q.click('#btnMic'); await q.click('.demo[data-i="0"]'); await q.waitForTimeout(500); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(800);
+const st2 = await q.evaluate(() => ({ source: window.__swara.source }));
+ok('M5: demo started while mic pending is not replaced by late permission', st2.source === 'play', JSON.stringify(st2));
+// presenter mode still shows the status line
+await q.keyboard.press('p'); ok('presenter mode keeps status visible', await q.locator('#status').isVisible()); await q.keyboard.press('p');
+// mobile layout: river must not overlap the controls
 const m = await newPage(390, 844); await m.screenshot({ path: shots + '/08-mobile.png' });
+const geo = await m.evaluate(() => { const r = document.getElementById('river').getBoundingClientRect(), c = document.querySelector('.controls').getBoundingClientRect(); return { riverBottom: r.bottom, controlsTop: c.top + window.scrollY - window.scrollY }; });
+ok('mobile: river does not overlap controls', geo.riverBottom <= geo.controlsTop + 1, JSON.stringify(geo));
 ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 process.exit(results.every(Boolean) ? 0 : 1);

@@ -17,13 +17,13 @@ const bupEv = phraseEvents(bp, { vib: 12 });
 bupEv.forEach((e) => { if (e.tok === 'G' && !e.flatDone && e.dur > 0.9 && !bupEv.some((x) => x.flatDone)) { e.off = -32; e.flatDone = true; } });
 const bhupali = [rest(0.5), ...bupEv];
 
-// 3. Bhairav with slow meends and andolan on komal Re and Dha
+// 3. Bhairav with slow glides and a ~5 Hz pitch oscillation on komal Re and Dha (synthetic; not a model of real andolan)
 const bhairav = [rest(0.5), ...phraseEvents(RAGAS.bhairav.phrase, { vib: 22, beat: 0.7 }).map((e) => ({ ...e, glide: 0.3, vib: e.tok === 'r' || e.tok === 'd' ? 22 : e.vib }))];
 
 const demos = [
   { file: 'yaman-clean.wav', raga: 'yaman', title: 'Yaman, a clean phrase', blurb: 'Synthetic voice sings a Yaman phrase: every note should stay green.', ev: yaman },
   { file: 'bhupali-slips.wav', raga: 'bhupali', title: 'Bhupali, with two mistakes', blurb: 'Deliberate Ma slip (varjit, flashes red) and a Ga sung 32 cents flat (amber).', ev: bhupali },
-  { file: 'bhairav-meend.wav', raga: 'bhairav', title: 'Bhairav, meend and andolan', blurb: 'Slow glides between notes and oscillation on komal Re and Dha.', ev: bhairav },
+  { file: 'bhairav-meend.wav', raga: 'bhairav', title: 'Bhairav, glides and oscillation', blurb: 'Slow glides between notes and a fast synthetic oscillation on komal Re and Dha.', ev: bhairav },
 ];
 const meta = [];
 for (const d of demos) {

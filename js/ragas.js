@@ -10,7 +10,8 @@ export const RAGAS = {
     aroha: ['.N', 'R', 'G', 'M', 'D', 'N', "S'"],
     avaroha: ["S'", 'N', 'D', 'P', 'M', 'G', 'R', 'S'],
     vadi: 'G', samvadi: 'N', time: 'First prahar of night (evening, after sunset)',
-    note: 'Uses only tivra Ma (M). Shuddha Ma (m) is not used; it is the characteristic varjit of Yaman.',
+    omitted: ['m'],
+    note: 'Plain Yaman uses only tivra Ma (M); shuddha Ma (m) is not part of it. The ascent here omits Pa, a recognised treatment (many teachers also give a Pa-inclusive ascent S R G M P D N S\'); Pa is fine to sing.',
     phrase: [
       ['.N', 1.0], ['R', 1.0], ['G', 1.6], ['R', 0.6], ['S', 1.4],
       ['.N', 0.7], ['R', 0.7], ['G', 0.9], ['M', 0.9], ['G', 1.0], ['R', 0.6], ['S', 1.2],
@@ -23,7 +24,8 @@ export const RAGAS = {
     aroha: ['S', 'r', 'G', 'm', 'P', 'd', 'N', "S'"],
     avaroha: ["S'", 'N', 'd', 'P', 'm', 'G', 'r', 'S'],
     vadi: 'd', samvadi: 'r', time: 'Early morning (first prahar of day)',
-    note: 'Komal Re and komal Dha are the signature notes (traditionally sung with a slow andolan).',
+    omitted: [],
+    note: 'Seven-note raga: nothing is omitted. Komal Re and komal Dha are the signature notes (traditionally sung with a slow oscillation, andolan). Pitches outside this scale (R g M D n) are outside basic Bhairav.',
     phrase: [
       ['S', 1.4], ['r', 1.6], ['G', 0.8], ['m', 1.2], ['P', 1.6],
       ['G', 0.7], ['m', 0.7], ['d', 1.6], ['P', 0.8], ['m', 0.8],
@@ -36,7 +38,8 @@ export const RAGAS = {
     aroha: ['S', 'R', 'G', 'P', 'D', "S'"],
     avaroha: ["S'", 'D', 'P', 'G', 'R', 'S'],
     vadi: 'G', samvadi: 'D', time: 'First prahar of night (evening)',
-    note: 'Pentatonic. Both Ma and both Ni are varjit; touching Ma is the classic slip.',
+    omitted: ['m', 'M', 'n', 'N'],
+    note: 'Pentatonic: Ma and Ni are traditionally omitted (varjit), so touching Ma is the classic slip. Bhupali is also defined by its phrases and resting notes, not only this set.',
     phrase: [
       ['G', 1.2], ['R', 0.7], ['S', 1.2], ['.D', 1.0], ['S', 0.8], ['R', 0.8], ['G', 1.6],
       ['P', 1.0], ['G', 0.7], ['D', 1.4], ['P', 0.8], ['G', 0.8], ['R', 0.7], ['S', 1.8],
@@ -48,7 +51,8 @@ export const RAGAS = {
     aroha: ['S', 'R', 'm', 'P', 'D', "S'"],
     avaroha: ["S'", 'D', 'P', 'm', 'R', 'S'],
     vadi: 'm', samvadi: 'S', time: 'Late evening / night (second prahar of night)',
-    note: 'Pentatonic with shuddha Ma. Ga and Ni are varjit. (Some traditions give Pa as vadi.)',
+    omitted: ['g', 'G', 'n', 'N'],
+    note: 'Pentatonic with shuddha Ma: Ga and Ni are traditionally omitted (varjit). Vadi/samvadi Ma/Sa as in the Tanarang and Sangeetapriya teaching material; verify with your teacher.',
     phrase: [
       ['S', 1.0], ['R', 0.8], ['m', 1.4], ['R', 0.7], ['P', 1.2], ['m', 0.8], ['R', 0.8],
       ['.D', 1.0], ['S', 1.0], ['R', 0.8], ['m', 0.8], ['P', 1.2], ['D', 1.6], ['P', 0.8], ['m', 0.8], ['R', 0.8], ['S', 1.8],
@@ -59,8 +63,9 @@ export const RAGAS = {
     allowed: ['S', 'R', 'g', 'm', 'P', 'D', 'n'],
     aroha: ['S', 'R', 'g', 'm', 'P', 'D', 'n', "S'"],
     avaroha: ["S'", 'n', 'D', 'P', 'm', 'g', 'R', 'S'],
-    vadi: 'P', samvadi: 'S', time: 'Late night (third prahar of night; also sung in spring/Holi)',
-    note: 'Komal Ga and komal Ni with shuddha Re, Ma, Dha. Shuddha Ga and shuddha Ni are the varjit slips.',
+    vadi: 'P', samvadi: 'S', time: 'Night (sources differ: second prahar, about 21:00-00:00, per Tanarang; others say later; also sung in spring/Holi)',
+    omitted: [],
+    note: 'Strict/basic Kafi exercise: komal Ga and komal Ni with shuddha Re, Ma, Dha. Nothing is omitted in Kafi, and artists do touch shuddha Ga or shuddha Ni in context, so here they are flagged only as outside this basic scale, not as errors in every performance.',
     phrase: [
       ['S', 1.0], ['R', 0.8], ['g', 1.2], ['m', 0.8], ['P', 1.6],
       ['n', 0.7], ['D', 0.7], ['P', 1.2], ['m', 0.7], ['g', 0.9], ['R', 0.8], ['S', 1.8],
@@ -88,3 +93,7 @@ export function varjitKeys(raga) {
   const a = new Set(raga.allowed);
   return 'SrRgGmMPdDnN'.split('').filter((k) => !a.has(k));
 }
+
+/** Swaras traditionally omitted (varjit) in the raga. Pitches outside the exercise scale but not omitted are "variants". */
+export function omittedKeys(raga) { return raga.omitted; }
+export function outsideVariantKeys(raga) { return varjitKeys(raga).filter((k) => !raga.omitted.includes(k)); }

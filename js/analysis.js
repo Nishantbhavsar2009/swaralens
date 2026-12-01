@@ -21,7 +21,11 @@ const pct = (arr, p) => {
 };
 const median = (a) => pct(a, 0.5);
 
-/** Detect vibrato/andolan within a note's cents: returns {rate, extent} or null. */
+/**
+ * Detect periodic pitch oscillation within one held note. Returns {rate, extent, kind} or null.
+ * kind 'fast' = 2.5-9 Hz (vibrato-like), 'slow' = 0.5-2.5 Hz (slow, andolan-like). This is a frequency-band estimate only:
+ * it does not judge whether an ornament is performed correctly for a given raga.
+ */
 export function vibrato(ts, cents) {
   if (cents.length < 12) return null;
   const m = median(cents);
@@ -31,8 +35,29 @@ export function vibrato(ts, cents) {
   for (let i = 1; i < dev.length; i++) if ((dev[i - 1] < 0) !== (dev[i] < 0)) crossings++;
   const dur = ts[ts.length - 1] - ts[0];
   const rate = dur > 0 ? crossings / 2 / dur : 0;
-  if (extent >= 28 && rate >= 2.5 && rate <= 9 && crossings >= 5) return { rate, extent };
+  if (extent < 28) return null;
+  if (rate >= 2.5 && rate <= 9 && crossings >= 5) return { rate, extent, kind: 'fast' };
+  if (rate >= 0.5 && rate < 2.5 && crossings >= 3 && dur >= 1.5) return { rate, extent, kind: 'slow' };
   return null;
+}
+
+/** A meend needs sampled, gradual, monotone movement between two held notes: a bare step between voiced frames is not a glide. */
+function isGradualGlide(frames, a, b, o) {
+  const lo = a.frameEnd + 1, hi = b.frameStart - 1;
+  if (hi - lo + 1 < 3) return false; // need at least 3 intermediate frames
+  const startC = nearestSwara(frames[a.frameEnd].cents, o.tuning).ideal, endC = nearestSwara(frames[b.frameStart].cents, o.tuning).ideal;
+  if (Math.abs(endC - startC) < o.meendMin) return false;
+  const dir = Math.sign(endC - startC), mid = [];
+  let steps = 0, agree = 0;
+  for (let k = lo - 1; k <= hi + 1; k++) {
+    if (frames[k].cents == null) return false; // unvoiced break: not a continuous glide
+    if (k > lo - 1) { const d = frames[k].cents - frames[k - 1].cents; if (Math.abs(d) > 2) { steps++; if (Math.sign(d) === dir) agree++; } }
+    if (k >= lo && k <= hi) mid.push(frames[k].cents);
+  }
+  if (frames[hi + 1].t - frames[lo - 1].t < 0.06) return false;
+  const a0 = Math.min(startC, endC) + 15, a1 = Math.max(startC, endC) - 15;
+  const between = mid.filter((c) => c > a0 && c < a1).length;
+  return between >= 2 && steps > 0 && agree / steps >= 0.7;
 }
 
 export function analyzeFrames(frames, raga, opts = {}) {
@@ -94,11 +119,8 @@ export function analyzeFrames(frames, raga, opts = {}) {
     const a = notes[n - 1], b = notes[n];
     const gap = b.t0 - a.t1;
     if (a.id === b.id || gap > o.meendMax) continue;
-    let voiced = true;
-    for (let k = a.frameEnd; k <= b.frameStart; k++) if (frames[k].cents == null) { voiced = false; break; }
-    const span = Math.abs((b.id - a.id) * 100);
-    if (voiced && Math.abs(nearestSwara(frames[b.frameStart].cents, o.tuning).ideal - nearestSwara(frames[a.frameEnd].cents, o.tuning).ideal) >= o.meendMin) {
-      meends.push({ from: a.id, to: b.id, t0: a.t1, t1: b.t0, dur: gap, span });
+    if (isGradualGlide(frames, a, b, o)) {
+      meends.push({ from: a.id, to: b.id, t0: a.t1, t1: b.t0, dur: gap, span: Math.abs((b.id - a.id) * 100) });
     }
   }
   // 5. stats

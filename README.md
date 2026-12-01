@@ -2,7 +2,7 @@
 
 Sing, hum or play one melody line and watch your **swaras** draw themselves on a live, scrolling *melody river*, laid over the
 allowed notes of a Hindustani raga. Slip into a **varjit** (excluded) note and the river flashes red. Slides between notes are
-recognised as **meend**, wobbles as **andolan**, and every note gets an intonation (cents) and steadiness score. Export the session as an image.
+recognised as **meend**, steady pitch oscillation is reported (fast vibrato vs slow, andolan-like), and every note gets an intonation (cents) and steadiness score. Export the session as an image.
 
 Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and visualising artistic expression / teaching creative skills).
 
@@ -17,7 +17,7 @@ Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and v
 - Calibrate your **Sa** (pick a note, or hold your Sa and press *Set Sa from voice*).
 - Maps pitch to the 12 swara positions in **just intonation** (5-limit) or equal temperament, across mandra / madhya / taar octaves.
 - **5 ragas**: Yaman, Bhairav, Bhupali, Durga, Kafi, each with aroha, avaroha, vadi, samvadi, varjit swaras and time of day.
-- **Varjit flagging** (only for notes held >= 150 ms, so glides are not false alarms), out-of-tune notes in amber, **meend** detection, **andolan** (vibrato) rate/extent, per-note steadiness, raga adherence %.
+- **Varjit flagging** (only for notes held >= 150 ms, so glides are not false alarms), out-of-tune notes in amber, **meend** detection, a pitch-oscillation estimate (rate/extent, fast or slow; an estimate, not a judgement of ornament quality), per-note steadiness and **allowed-note adherence %** (share of held-note time on notes of the basic scale; it does not check phrases, direction or expression).
 - **Reference phrase** button per raga (synthesised at your Sa) so you can sing it back.
 - Optional synthesised **tanpura** drone (Pa-Sa-Sa-Sa).
 - **Presenter mode** (`P`), fullscreen (`F`), big visuals, keyboard shortcuts, dark theme.
@@ -31,7 +31,7 @@ npm test             # unit + pipeline tests (node --test)
 npm run accuracy     # re-measure pitch accuracy -> docs/ACCURACY.md
 npm run demos        # regenerate demo/*.wav
 npm start            # python3 -m http.server 8080  -> http://localhost:8080
-node scripts/smoke.mjs http://localhost:8080   # headless Chromium end-to-end test
+node scripts/smoke.mjs http://localhost:8080   # headless Chromium end-to-end test (needs playwright-core + a Chromium: set CHROME=/path/to/chrome or run `npx playwright-core install chromium`; screenshots go to $SHOTS_DIR or a temp dir)
 ```
 No build step: static HTML + ES modules. Microphone access needs `https://` or `localhost`.
 
@@ -40,7 +40,8 @@ No build step: static HTML + ES modules. Microphone access needs `https://` or `
 js/pitch.js     YIN fundamental-frequency estimator (pure)
 js/swara.js     12 swara slots, tunings, frequency <-> swara mapping
 js/ragas.js     raga data + reference phrases
-js/analysis.js  frames -> notes, meends, vibrato, steadiness, varjit slips, session stats (pure)
+js/analysis.js  frames -> notes, meends, oscillation, steadiness, out-of-scale notes, session stats (pure)
+js/micguard.js  guards async microphone starts (Stop cancels a pending permission request)
 js/synth.js     offline synthesis of sung-like melodies and tanpura (pure)
 js/river.js     canvas melody river renderer   js/poster.js  session image renderer
 js/app.js       Web Audio wiring, UI, presenter mode
@@ -70,6 +71,9 @@ They are **not** recordings of a real singer, and no third-party audio is used. 
 The "Bhupali slips" demo contains a deliberate Ma slip and a Ga sung 32 cents flat.
 
 ## Limits (honest)
+- History is capped at about 10 minutes (36,000 frames at 60 fps); older frames are dropped, so very long sessions only report the most recent part.
+- Meend needs sampled, gradual movement between two held notes (a bare jump is not a glide); very fast glides may be missed.
+- The "varjit" flag means a note outside the selected basic scale. In Bhairav and Kafi nothing is omitted, and artists do touch other variants in context, so treat flags there as "outside this basic exercise", not mistakes.
 - Monophonic only: one voice or melodic instrument. A loud tanpura/harmonium in the same mic will degrade tracking; use headphones for the drone.
 - Pitch only, not timbre or rhythm. It is not a raga *recogniser* and does not grade authenticity of phrases (pakad).
 - Real gamaka and shruti practice are richer than a 12-slot model; notes are matched to the nearest of 12 positions within +/-55 cents.
@@ -79,9 +83,11 @@ The "Bhupali slips" demo contains a deliberate Ma slip and a Ga sung 32 cents fl
 ## Sources
 - V. N. Bhatkhande, *Hindustani Sangeet Paddhati* (thaat system; raga attributes per the Bhatkhande school).
 - Wikipedia articles *Raag Yaman*, *Bhairav (raga)*, *Bhoopali*, *Durga (raga)*, *Kafi (raga)* and *Thaat* for aroha/avaroha, vadi/samvadi, jati and time.
-- raag-hindustani.com raga notes (cross-check for the same attributes).
+- Tanarang raga pages (tanarang.com/raag-yaman, -bhairav, -bhoopali, -durga, -kafi) and Sangeetapriya's Durga classroom material (see docs/RAGA_SOURCES.md for URLs and the chosen variants).
 - A. de Cheveign&eacute; and H. Kawahara, "YIN, a fundamental frequency estimator for speech and music", *J. Acoust. Soc. Am.* 111(4), 2002.
 - 5-limit just-intonation ratios (16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8) for swara positions.
+
+Per-raga source URLs, variants and open disagreements are in [`docs/RAGA_SOURCES.md`](docs/RAGA_SOURCES.md).
 
 The raga data was entered from these references by the authors and cross-checked by unit tests for internal consistency; it was not
 reviewed by a classically trained musician. Corrections welcome.

@@ -46,3 +46,16 @@ test('raga data: documented facts', () => {
   for (const r of ['yaman', 'bhairav', 'kafi']) assert.equal(RAGAS[r].allowed.length, 7);
 });
 test('labels', () => { assert.equal(swaraLabel(6, 0), 'Ma♯'); assert.ok(swaraLabel(0, -1).length > 2); });
+
+import { omittedKeys, outsideVariantKeys } from '../js/ragas.js';
+test('M3: omitted swaras are a subset of the outside-scale set; sampurna ragas omit nothing', () => {
+  for (const r of Object.values(RAGAS)) {
+    const out = varjitKeys(r);
+    for (const k of omittedKeys(r)) assert.ok(out.includes(k), r.name + ' omitted ' + k);
+    assert.equal(omittedKeys(r).length + outsideVariantKeys(r).length, out.length);
+  }
+  assert.equal(omittedKeys(RAGAS.kafi).length, 0); assert.equal(omittedKeys(RAGAS.bhairav).length, 0); assert.equal(omittedKeys(RAGAS.yaman).join(''), 'm');
+  assert.ok(/strict|basic/i.test(RAGAS.kafi.note) && /touch|context/i.test(RAGAS.kafi.note));
+  assert.ok(/Pa/.test(RAGAS.yaman.note) && /recognised/.test(RAGAS.yaman.note));
+  assert.ok(!/some traditions give Pa/i.test(RAGAS.durga.note));
+});

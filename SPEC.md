@@ -10,15 +10,15 @@ anyone curious about how a raga is built.
 "melody river" over the raga's allowed swaras, a big swara letter lights up, and when the singer slips into a varjit note the river flashes red.
 With a mic: sing "Sa Re Ga" and it draws itself.
 
-**Features -> likely criteria (InnovArt criteria unpublished; assumed: artistic relevance, technical quality, creativity, presentation).**
+**Features -> official InnovArt criteria (Impact; Creativity and innovation; Execution; Presentation). Live slot: 10 minutes, about 3 of them Q&A.**
 | Feature | Criterion |
 |---|---|
-| Real-time in-browser YIN pitch detection, Sa calibration, swara mapping (equal/just) | technical quality |
-| Melody river canvas, raga overlay, varjit flagging, glow/trail visuals, session poster export | creativity, artistic relevance |
-| Meend (glide) detection, per-swara intonation and steadiness, andolan/vibrato recognition | technical depth, learning value |
-| 5 ragas with aroha/avaroha, vadi/samvadi, varjit, time; reference-phrase playback | accuracy, teaching value |
-| 3 bundled synthetic demo recordings + no-mic mode | presentability (works first time, live) |
-| Presenter mode (large HUD, hide chrome, fullscreen, shortcuts) | live presentation |
+| Real-time in-browser YIN pitch detection, Sa calibration, swara mapping (equal/just) | Execution |
+| Melody river canvas, raga overlay, out-of-scale flagging, glow/trail visuals, session poster export | Creativity and innovation, Presentation |
+| Meend (glide) detection, per-swara intonation and steadiness, pitch-oscillation estimate (fast vibrato vs slow, andolan-like) | Execution, Impact (learning value) |
+| 5 ragas with aroha/avaroha, vadi/samvadi, omitted swaras, time; reference-phrase playback | Impact (teaching value), Execution (accuracy) |
+| 3 bundled synthetic demo recordings + no-mic mode | Presentation |
+| Presenter mode (large HUD, hide chrome, fullscreen, shortcuts) | Presentation |
 
 **Sponsor tech.** None required. No server, no API keys, no data leaves the browser.
 

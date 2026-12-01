@@ -1,13 +1,15 @@
 import { yin, rms, freqToCents } from './pitch.js';
 import { SWARAS, NOTE_NAMES, noteFreq, nearestSwara, swaraLabel } from './swara.js';
-import { RAGAS, RAGA_ORDER, parseNote, varjitKeys } from './ragas.js';
+import { RAGAS, RAGA_ORDER, parseNote, outsideVariantKeys } from './ragas.js';
 import { analyzeFrames, DEFAULTS } from './analysis.js';
 import { renderMelody, phraseEvents, renderTanpura } from './synth.js';
 import { drawRiver } from './river.js';
 import { renderPoster } from './poster.js';
+import { createGuard } from './micguard.js';
+const micGuard = createGuard();
 
 const $ = (id) => document.getElementById(id);
-const WINDOW_S = 10, RANGE = 1900;
+const WINDOW_S = 10, RANGE = 1900, MAX_FRAMES = 36000; // about 10 minutes at 60 fps
 const S = {
   raga: RAGAS.yaman, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
   gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), droneOn: false,
@@ -29,6 +31,7 @@ function ensureAudio() {
 function status(msg) { $('status').textContent = msg; }
 
 function stopSource() {
+  micGuard.cancel(); // invalidates any pending microphone permission request
   clearTimeout(S.endTimer);
   if (S.srcNode) {
     try { S.srcNode.onended = null; S.srcNode.stop(); } catch (e) { /* already stopped */ }
@@ -47,17 +50,29 @@ function beginSession(source) {
 }
 async function toggleMic() {
   if (S.source === 'mic') { stopSource(); refreshAnalysis(true); status('Mic stopped.'); return; }
+  if (micGuard.pending) { stopSource(); status('Microphone request cancelled.'); return; } // second press cancels the pending one
   stopSource(); ensureAudio();
+  const token = micGuard.begin();
+  status('Waiting for microphone permission... (press Stop to cancel)');
+  $('btnMic').textContent = 'Starting...';
+  let stream;
   try {
-    S.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
-    status('Microphone unavailable (' + (e.name || 'error') + '). Allow mic access in the browser, or use a demo: everything works without a mic.');
+    micGuard.finish(token);
+    if (micGuard.isCurrent(token)) {
+      $('btnMic').textContent = 'Start mic';
+      status('Microphone unavailable (' + (e.name || 'error') + '). Allow mic access in the browser, or use a demo: everything works without a mic.');
+    }
     return;
   }
-  S.micNode = ctx.createMediaStreamSource(S.micStream); S.micNode.connect(analyser);
+  micGuard.finish(token);
+  if (!micGuard.isCurrent(token)) { stream.getTracks().forEach((t) => t.stop()); return; } // user pressed Stop / chose a demo meanwhile
+  S.micStream = stream;
+  S.micNode = ctx.createMediaStreamSource(stream); S.micNode.connect(analyser);
   beginSession('mic');
   $('btnMic').textContent = 'Stop mic'; $('btnMic').classList.add('live');
-  status('Listening. Hum your Sa, then sing. Use headphones if the drone is on.');
+  status('Listening. Press "Set Sa from voice" and hold your Sa for 2 seconds, then sing. Use headphones if the drone is on.');
 }
 function playBuffer(buf, label) {
   stopSource(); ensureAudio();
@@ -152,7 +167,7 @@ function refreshAnalysis(full) {
   for (const nt of a.notes) {
     if (!nt.inRaga && lastT - nt.t1 < 0.4) {
       const key = nt.t0.toFixed(1);
-      if (!S.announced.has(key)) { S.announced.add(key); banner(`Varjit! ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false); }
+      if (!S.announced.has(key)) { S.announced.add(key); banner(`${S.raga.omitted.length ? 'Varjit' : 'Outside basic scale'}: ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false); }
     }
   }
   return a;
@@ -174,7 +189,7 @@ function pushFrame(t, freq, level) {
   }
   provisional(f);
   S.frames.push(f);
-  if (S.frames.length > 20000) S.frames.splice(0, 2000);
+  if (S.frames.length > MAX_FRAMES) S.frames.splice(0, 3000); // oldest frames dropped: see README limits
   if (f.cents != null) {
     lastVoiced = f;
     const v = S.frames.slice(-20).filter((x) => x.cents != null).map((x) => x.cents).sort((a, b) => a - b);
@@ -239,19 +254,21 @@ function render(tNow) {
     const o = Math.round(n.off);
     bc.textContent = Math.abs(o) <= 3 ? 'in tune' : `${Math.abs(o)}¢ ${o > 0 ? 'sharp' : 'flat'}`;
     needle.style.left = (50 + Math.max(-50, Math.min(50, n.off)) * 0.9) + '%';
-    renderChips(n);
+    renderChips(n, head);
   } else if (S.running) {
     big.textContent = '·'; big.className = 'bigSwara'; bc.innerHTML = '&nbsp;'; needle.style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
   }
 }
 let chipKey = '';
-function renderChips(n) {
+function renderChips(n, head) {
   const a = S.tail, chips = [];
-  chips.push(S.raga.allowedSet.has(n.slot) ? [`In ${S.raga.name}`, 'good'] : [`Varjit in ${S.raga.name}`, 'bad']);
+  if (head.st === 'slip') chips.push([`${S.raga.omitted.length ? 'Varjit' : 'Outside basic scale'} in ${S.raga.name}`, 'bad']); // only once held (same rule as the alert)
+  else if (S.raga.allowedSet.has(n.slot)) chips.push([`In ${S.raga.name}`, 'good']);
+  else chips.push(['Passing / not held yet', '']);
   if (a && S.frames.length) {
     const lastT = S.frames[S.frames.length - 1].t, cur = a.notes[a.notes.length - 1];
     if (cur && lastT - cur.t1 < 0.2) {
-      if (cur.vibrato) chips.push([`Andolan ${cur.vibrato.rate.toFixed(1)} Hz ±${Math.round(cur.vibrato.extent / 2)}¢`, '']);
+      if (cur.vibrato) chips.push([cur.vibrato.kind === 'slow' ? `Slow oscillation ${cur.vibrato.rate.toFixed(1)} Hz (andolan-like)` : `Vibrato ${cur.vibrato.rate.toFixed(1)} Hz ±${Math.round(cur.vibrato.extent / 2)}¢`, '']);
       else if (cur.steadiness != null && cur.dur > 0.5) chips.push([`Steady ${cur.steadiness}/100`, cur.steadiness > 75 ? 'good' : '']);
     }
     const m = a.meends[a.meends.length - 1];
@@ -270,7 +287,8 @@ function renderRagaCard() {
     <dt>Thaat</dt><dd>${r.thaat} · ${r.jati}</dd>
     <dt>Aroha</dt><dd>${seq(r.aroha)}</dd><dt>Avaroha</dt><dd>${seq(r.avaroha)}</dd>
     <dt>Vadi</dt><dd>${swSpan(r.vadi)}</dd><dt>Samvadi</dt><dd>${swSpan(r.samvadi)}</dd>
-    <dt>Varjit</dt><dd>${varjitKeys(r).map((k) => swSpan(k, true)).join('') || 'none'}</dd>
+    <dt>Omitted (varjit)</dt><dd>${r.omitted.map((k) => swSpan(k, true)).join('') || 'none: all seven swaras are used'}</dd>
+    <dt>Outside this scale</dt><dd>${outsideVariantKeys(r).map((k) => swSpan(k, true)).join('') || 'none'}</dd>
     <dt>Time</dt><dd>${esc(r.time)}</dd></dl><p class="small" style="margin:8px 0 0">${esc(r.note)}</p>`;
 }
 function renderStats() {
@@ -284,8 +302,8 @@ function renderStats() {
   const labels = SWARAS.map((s) => `<span>${s.label}</span>`).join('');
   const pc = (v) => (v == null ? '-' : Math.round(v * 100) + '%');
   $('stats').innerHTML = `<h3>Session</h3><dl>
-    <dt>Raga adherence</dt><dd>${pc(a.ragaAdherence)}</dd>
-    <dt>Varjit slips</dt><dd>${a.slips.length}</dd>
+    <dt title="Share of held-note time spent on notes in this raga's basic scale. It does not check phrases, direction or expression.">Allowed-note adherence</dt><dd>${pc(a.ragaAdherence)}</dd>
+    <dt>Notes outside scale</dt><dd>${a.slips.length}</dd>
     <dt>Meends</dt><dd>${a.meends.length}</dd>
     <dt>Steadiness</dt><dd>${a.meanSteadiness == null ? '-' : Math.round(a.meanSteadiness) + '/100'}</dd>
     <dt>Intonation</dt><dd>${a.meanAbsOff == null ? '-' : '±' + a.meanAbsOff.toFixed(0) + '¢ avg'}</dd></dl>

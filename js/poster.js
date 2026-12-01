@@ -44,8 +44,8 @@ export function renderPoster(session, raga, tuning, analysis) {
   // stats
   const A = analysis;
   const stats = [
-    ['Raga adherence', A.ragaAdherence == null ? '-' : Math.round(A.ragaAdherence * 100) + '%'],
-    ['Varjit slips', String(A.slips.length)],
+    ['Allowed-note adherence', A.ragaAdherence == null ? '-' : Math.round(A.ragaAdherence * 100) + '%'],
+    ['Notes outside scale', String(A.slips.length)],
     ['Meends', String(A.meends.length)],
     ['Avg steadiness', A.meanSteadiness == null ? '-' : Math.round(A.meanSteadiness) + '/100'],
     ['Avg intonation error', A.meanAbsOff == null ? '-' : A.meanAbsOff.toFixed(0) + ' cents'],

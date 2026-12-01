@@ -52,10 +52,10 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padd
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--gold);border-radius:var(--radius);max-width:620px}
 dialog::backdrop{background:rgba(0,0,0,.7)}.small{color:var(--dim);font-size:13px}kbd{background:#222850;border-radius:5px;padding:1px 6px}
 /* Presenter mode: big visuals, minimal chrome */
-body.presenter .tag,body.presenter #ragaCard,body.presenter .notesStrip,body.presenter .status,body.presenter .selectors label:nth-child(n+3){display:none}
+body.presenter .tag,body.presenter #ragaCard,body.presenter .notesStrip,body.presenter .selectors label:nth-child(n+3){display:none}
 body.presenter main{grid-template-columns:minmax(0,1fr) 420px}
 body.presenter .bigSwara{font-size:150px}body.presenter .bigCents{font-size:28px}
 body.presenter .controls button{padding:12px 18px;font-size:18px}
 body.presenter .banner{font-size:30px}
-@media (max-width:900px){main{grid-template-columns:1fr}.stage{min-height:46vh}.side{flex-direction:row;flex-wrap:wrap}.side>*{flex:1 1 300px}}
+@media (max-width:900px){main{grid-template-columns:1fr;flex:none}.stage{height:52vh;min-height:0}#river{height:100%;min-height:0}.side{flex-direction:row;flex-wrap:wrap}.side>*{flex:1 1 300px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

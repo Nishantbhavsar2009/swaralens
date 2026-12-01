@@ -87,8 +87,10 @@ function playBuffer(buf, label) {
   };
   src.start();
 }
+let demosReady = Promise.resolve();
 async function playDemo(i) {
-  const d = S.demos[i]; if (!d) { status('Demos are still loading, try again.'); return; }
+  await demosReady; // a click right after page load waits for the demo list
+  const d = S.demos[i]; if (!d) { status('Demo list unavailable: check your connection and reload.'); return; }
   ensureAudio(); status('Loading ' + d.title + '...');
   try {
     const ab = await (await fetch('demo/' + d.file)).arrayBuffer();
@@ -380,7 +382,7 @@ function init() {
     else if (k === 'c') $('btnClear').click();
     else if (k === '?' || k === '/') $('help').showModal();
   });
-  fetch('demo/demos.json').then((r) => r.json()).then((d) => { S.demos = d; }).catch(() => status('Demo list failed to load.'));
+  demosReady = fetch('demo/demos.json').then((r) => r.json()).then((d) => { S.demos = d; }).catch(() => status('Demo list failed to load.'));
   renderRagaCard(); renderStats();
   if (new URLSearchParams(location.search).has('present')) togglePresent();
   requestAnimationFrame(tick);

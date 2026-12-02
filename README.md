@@ -9,7 +9,7 @@ It reports intonation in cents, with steadiness for non-oscillating held notes. 
 Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and visualising artistic expression / teaching creative skills).
 
 - **Live demo:** https://swaralens.vercel.app (no sign-up, no server, no keys; audio never leaves your device)
-- **Try it with no microphone:** press `1`, `2` or `3` for the bundled demo voices, or `R` for the raga's reference phrase.
+- **Try it with no microphone:** press the big **Watch a demo** button on the first screen (Bhupali with two deliberate mistakes), or `1`, `2`, `3` for the bundled demo voices, or `R` for the raga's reference phrase. A colour key on the river explains teal / amber / red / blue.
 
 ![SwaraLens melody river](shots/03-demo-slips.png)
 ![Session export](shots/04-session-poster.png)
@@ -22,6 +22,7 @@ Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and v
 - **Outside-basic-scale flagging** (only for notes held >= 150 ms, which reduces false alarms from glides but is a heuristic, not a guarantee), out-of-tune notes in amber, **meend** detection, a pitch-oscillation estimate (rate/extent, fast or slow; an estimate, not a judgement of ornament quality), steadiness for non-oscillating held notes and **allowed-note adherence %** (share of held-note time on notes of the basic scale; it does not check phrases, direction or expression).
 - **Reference phrase** button per raga: an original illustrative phrase synthesised at your Sa. Listen, then practise singing it back; there is no overlaid reference or phrase-similarity score.
 - Optional synthesised **tanpura** drone (Pa-Sa-Sa-Sa).
+- Soft rings "bloom" where a note settles (decorative only; they do not change any analysis, and are off when the system asks for reduced motion).
 - **Presenter mode** (`P`), fullscreen (`F`), big visuals, keyboard shortcuts, dark theme.
 - **Export session image** (PNG poster of retained history). Press **Stop** before exporting a microphone result.
 - 3 bundled **demo recordings** (synthesised voices, see below) so it demos instantly without a mic.
@@ -92,6 +93,12 @@ Per-raga source URLs, variants and open disagreements are in [`docs/RAGA_SOURCES
 
 The raga data was entered from these references by the authors and cross-checked by unit tests for internal consistency; it was not
 reviewed by a classically trained musician. Corrections welcome.
+
+## Why no machine-learning model (yet)?
+Pitch is found with YIN, a published signal-processing method (de Cheveigné & Kawahara, 2002, *J. Acoust. Soc. Am.* 111(4)), not a neural network.
+We considered an in-browser raga recogniser and a neural pitch tracker (CREPE, Kim et al., ICASSP 2018). We did not ship either:
+we have no labelled recordings of real singers to train or test a raga recogniser, so we could not report an honest accuracy with a stated denominator,
+and on our synthetic test tones YIN already meets the accuracy reported below. A neural pitch tracker is a sensible future comparison once real-voice recordings exist.
 
 ## AI use
 Built with Claude Code and Codex; the team reviewed, directed and tested all code.

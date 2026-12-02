@@ -1,2 +1,3 @@
-scripts/
+scripts/*
+!scripts/build.mjs
 node_modules

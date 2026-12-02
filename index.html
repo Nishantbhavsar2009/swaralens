@@ -15,8 +15,6 @@
   <div class="selectors">
     <label>Raga <select id="raga"></select></label>
     <label>Sa <select id="sa" title="Your tonic (Sa)"></select></label>
-    <label>Tuning <select id="tuning"><option value="just">Just intonation</option><option value="equal">Equal (harmonium)</option></select></label>
-    <label>Mic gate <input id="gate" type="range" min="1" max="40" value="8" aria-label="Microphone sensitivity gate"></label>
   </div>
   <div class="topbtns">
     <button id="btnPresent" title="Presenter mode (P)">Presenter</button>
@@ -27,16 +25,30 @@
 
 <main>
   <section class="stage">
+    <div class="practiceIntro">
+      <h1>Make one correction visible.</h1>
+      <p>Try Bhupali: hold Ma, notice red, return to Ga.</p>
+      <p class="small">The example uses synthetic audio. Real-singer validation is still open.</p>
+    </div>
+    <div class="practiceActions" role="group" aria-label="Practice actions">
+      <button id="heroDemo" class="primary" type="button">&#9654; Try example</button>
+      <button id="btnMic" class="primary">Use my voice</button>
+      <button id="btnSa" title="Start mic, then hold your Sa for 2 seconds to set it">Set Sa from voice</button>
+      <button id="btnStop">Stop</button>
+      <button id="btnExport" class="accent">Export session image</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <ul class="legend" aria-label="Colour key">
+      <li><i class="k ok"></i>in tune (model)</li><li><i class="k off"></i>off pitch</li><li><i class="k slip"></i>outside basic scale (held)</li><li><i class="k glide"></i>meend (glide)</li>
+    </ul>
+    <div class="riverView">
     <canvas id="river" aria-label="Melody river: your pitch over time against the raga's swaras" role="img"></canvas>
     <div id="banner" class="banner" role="alert" aria-live="assertive"></div>
     <div id="overlayHint" class="overlayHint">
-      <p class="heroLine">Sing a phrase. Watch your raga draw itself.</p>
-      <button id="heroDemo" class="primary hero" type="button">&#9654; Watch a demo (no mic needed)</button>
-      <p class="heroSub">Synthetic voice singing Raga Bhupali with two deliberate mistakes. Or press <b>Start mic</b> and sing.</p>
+      <p class="heroLine">Your pitch becomes a river.</p>
+      <p class="heroSub">Choose <b>Try example</b> above to hear a synthetic Bhupali phrase, or <b>Use my voice</b>, then <b>Set Sa from voice</b>.</p>
     </div>
-    <ul class="legend" aria-label="Colour key">
-      <li><i class="k ok"></i>in tune</li><li><i class="k off"></i>off pitch</li><li><i class="k slip"></i>outside raga (held)</li><li><i class="k glide"></i>meend (glide)</li>
-    </ul>
+    </div>
   </section>
   <aside class="side">
     <div class="now">
@@ -52,8 +64,11 @@
 
 <section class="notesStrip" aria-label="Recent notes"><div id="strip"></div></section>
 
-<footer class="controls">
-  <button id="btnMic" class="primary">Start mic</button>
+<details class="controls" id="practiceTools">
+  <summary>More controls &amp; examples</summary>
+  <div class="secondaryControls">
+  <label>Tuning <select id="tuning"><option value="just">Just intonation</option><option value="equal">Equal (harmonium)</option></select></label>
+  <label>Mic gate <input id="gate" type="range" min="1" max="40" value="8" aria-label="Microphone sensitivity gate"></label>
   <div class="group" role="group" aria-label="Demo recordings">
     <span class="gl">Demos (no mic needed)</span>
     <button class="demo" data-i="0">1 · Yaman clean</button>
@@ -62,18 +77,15 @@
   </div>
   <button id="btnRef" title="Play the reference phrase for this raga (R)">Play reference phrase</button>
   <button id="btnDrone" aria-pressed="false" title="Tanpura drone on/off (D). Use headphones with the mic.">Drone: off</button>
-  <button id="btnSa" title="Hold your Sa for 2 seconds to set it">Set Sa from voice</button>
-  <button id="btnStop">Stop</button>
   <button id="btnClear">Clear</button>
-  <button id="btnExport" class="accent">Export session image</button>
-</footer>
-<div id="status" class="status" role="status" aria-live="polite"></div>
+  </div>
+</details>
 
 <dialog id="help">
   <h2>SwaraLens</h2>
   <p>Sing, hum or play one melody line. SwaraLens finds your pitch in real time (YIN algorithm, in your browser), maps it to swaras relative to your <b>Sa</b>, and shows it on a scrolling river over the selected raga's allowed notes. Held pitches outside the selected basic scale flash red. Only traditionally omitted swaras are called <i>varjit</i> (for example, Ma in Bhupali); other excluded variants are labelled outside basic scale. This does not judge phrase grammar or musical authenticity. Gradual slides are estimated as <i>meend</i>.</p>
   <ul>
-    <li>Pick a raga and set Sa: either choose it in the Sa menu, or press <b>Start mic</b>, allow access, then press <b>Set Sa from voice</b> and hold your Sa steadily for 2 seconds (the menu then shows the detected Hz).</li>
+    <li>The opening exercise selects Bhupali. Pick a raga and set Sa: either choose it in the Sa menu, or press <b>Use my voice</b>, allow access, then press <b>Set Sa from voice</b> and hold your Sa steadily for 2 seconds (the menu then shows the detected Hz). Expand <b>More controls &amp; examples</b> for tuning, microphone gate, secondary demos and reference playback.</li>
     <li>Just intonation and equal temperament are reference tuning models, not definitive pitches for every swara in every performance.</li>
     <li>Reference playback is our original illustrative phrase: listen, then practise singing it back. The app does not compare your phrase with the reference.</li>
     <li>Press <b>Stop</b> after a microphone result, then export before starting another source. The poster and statistics cover retained history: at most 36,000 frames (about 10 minutes at 60 fps or 5 at 120 fps), with older frames dropped.</li>

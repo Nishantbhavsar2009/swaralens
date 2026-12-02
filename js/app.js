@@ -12,7 +12,7 @@ const micGuard = createGuard();
 const $ = (id) => document.getElementById(id);
 const WINDOW_S = 10, RANGE = 1900, MAX_FRAMES = 36000; // about 10 minutes at 60 fps
 const S = {
-  raga: RAGAS.yaman, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
+  raga: RAGAS.bhupali, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
   gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), droneOn: false,
   captureSa: null, lastAnalysis: 0, lastFull: 0, lastStrip: -1, demos: [], endTimer: null, micStream: null, micNode: null, recent: [],
 };
@@ -42,9 +42,10 @@ function stopSource() {
   if (S.micStream) { S.micStream.getTracks().forEach((t) => t.stop()); S.micStream = null; }
   if (S.micNode) { S.micNode.disconnect(); S.micNode = null; }
   S.running = false; S.source = null; S.captureSa = null;
-  $('btnMic').textContent = 'Start mic'; $('btnMic').classList.remove('live');
+  $('btnMic').textContent = 'Use my voice'; $('btnMic').classList.remove('live');
 }
 function beginSession(source) {
+  clearBanner();
   S.frames = []; S.recent = []; S.announced = new Set(); S.analysis = null; S.tail = null; S.t0 = performance.now() / 1000;
   S.source = source; S.running = true; S.base = S.baseShown = -500; S.lastStrip = -1; lastVoiced = null;
   $('overlayHint').style.display = 'none';
@@ -62,7 +63,7 @@ async function toggleMic() {
   } catch (e) {
     micGuard.finish(token);
     if (micGuard.isCurrent(token)) {
-      $('btnMic').textContent = 'Start mic';
+      $('btnMic').textContent = 'Use my voice';
       status('Microphone unavailable (' + (e.name || 'error') + '). Allow mic access in the browser, or use a demo: everything works without a mic.');
     }
     return;
@@ -91,7 +92,7 @@ function playBuffer(buf, label) {
 let demosReady = Promise.resolve();
 async function playDemo(i) {
   const token = micGuard.supersede(); // newer source choice: invalidates pending mic permission and older demo downloads
-  if (S.source !== 'mic') $('btnMic').textContent = 'Start mic';
+  if (S.source !== 'mic') $('btnMic').textContent = 'Use my voice';
   status('Preparing demo... (press Stop to cancel)');
   await demosReady; // a click right after page load waits for the demo list
   if (!micGuard.isCurrent(token)) return;
@@ -171,6 +172,10 @@ function refreshAnalysis(full) {
   return a;
 }
 let bannerT;
+function clearBanner() {
+  clearTimeout(bannerT); bannerT = null;
+  $('banner').classList.remove('show'); $('banner').classList.remove('ok'); $('banner').textContent = '';
+}
 function banner(msg, ok) {
   const b = $('banner'); b.textContent = msg; b.classList.toggle('ok', !!ok); b.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 1800);
@@ -359,6 +364,7 @@ function toggleFull() {
 
 function init() {
   $('raga').innerHTML = RAGA_ORDER.map((id) => `<option value="${id}">${RAGAS[id].name}</option>`).join('');
+  $('raga').value = S.raga.id;
   const sa = $('sa'); let html = '';
   for (const oct of [3, 4]) NOTE_NAMES.forEach((n, i) => { html += `<option value="${noteFreq(i, oct)}">${n}${oct} · ${noteFreq(i, oct).toFixed(1)} Hz</option>`; });
   sa.innerHTML = html; S.sa = noteFreq(2, 3); sa.value = String(S.sa); // D3 = 146.83 Hz
@@ -378,7 +384,7 @@ function init() {
     renderStats(); renderStrip(); $('overlayHint').style.display = '';
     $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = 'your note appears here'; $('bigCents').className = 'bigCents idle';
     $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
-    clearTimeout(bannerT); $('banner').classList.remove('show'); status('Cleared.');
+    clearBanner(); status('Cleared.');
   };
   $('btnExport').onclick = exportImage;
   $('btnPresent').onclick = togglePresent; $('btnFull').onclick = toggleFull;
@@ -392,6 +398,7 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('select,input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === ' ' && e.target.matches('button,summary,a')) return; // preserve native keyboard activation
     if (k === ' ') { e.preventDefault(); toggleMic(); }
     else if (k >= '1' && k <= '3') playDemo(+k - 1);
     else if (k === 'r') playReference();

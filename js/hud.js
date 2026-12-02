@@ -12,7 +12,7 @@ export function provisional(f, raga, tuning) {
 
 /** A frame continuing the same swara as a frame already classified as a held slip stays a slip until the pitch moves away or voicing stops. */
 export function inheritHeld(prev, f) {
-  f.st = prev && f.sw != null && prev.sw === f.sw && prev.st === 'slip' && f.t - prev.t < 0.25 ? 'slip' : f.st0;
+  f.st = prev && f.sw != null && prev.sw === f.sw && prev.st === 'slip' && f.t - prev.t <= DEFAULTS.maxFrameGap ? 'slip' : f.st0;
 }
 
 /** Write analysis results (held notes, meends) onto frame styles. */

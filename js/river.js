@@ -1,5 +1,6 @@
 // Canvas rendering of the "melody river": time on x, pitch (cents above Sa) on y, raga overlay.
 import { SWARAS, TUNINGS } from './swara.js';
+import { DEFAULTS } from './analysis.js';
 
 export const COLORS = {
   bg: '#0a0c16', ok: '#3be3c1', off: '#ffb347', slip: '#ff4d5e', glide: '#6ac8ff', neutral: '#c9d1ff',
@@ -68,7 +69,7 @@ export function drawRiver(ctx, w, h, frames, opts) {
     if (f.cents == null || f.cents < base - 150 || f.cents > base + range + 150) { flush(); curSt = null; prev = null; continue; }
     const st = f.st || 'neutral';
     const p = [X(f.t), Y(f.cents)];
-    if (prev && Math.abs(f.t - prev.t) > 0.25) { flush(); }
+    if (prev && Math.abs(f.t - prev.t) > DEFAULTS.maxFrameGap) { flush(); }
     if (st !== curSt) { const last = cur[cur.length - 1]; flush(); curSt = st; if (last) cur.push(last); }
     cur.push(p); prev = f;
   }

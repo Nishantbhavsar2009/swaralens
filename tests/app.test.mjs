@@ -16,19 +16,19 @@ for (const cancel of ['stopSource', 'clear']) {
     const manifest = deferred(), h = appHarness({ manifest: manifest.promise });
     const start = h.playDemo(1); h[cancel]();
     manifest.resolve({ json: async () => [{}, { file: 'b.wav', raga: 'bhupali', sa: 220 }] });
-    await start; assertIdle(h); assert.equal(h.S.raga.id, 'yaman');
+    await start; assertIdle(h); assert.equal(h.S.raga.id, 'bhupali');
   });
   test(`R1 actual app: ${cancel} cancels delayed audio decode before Sa/raga/history mutation`, async () => {
     const decoded = deferred(), h = appHarness({ decode: () => decoded.promise });
     await flush(); hold(h, 0); const frames = h.S.frames;
     const start = h.playDemo(1); await flush(); h[cancel](); decoded.resolve({}); await start;
-    assertIdle(h); assert.equal(h.S.raga.id, 'yaman'); assert.ok(Math.abs(h.S.sa - 146.83) < 0.01);
+    assertIdle(h); assert.equal(h.S.raga.id, 'bhupali'); assert.ok(Math.abs(h.S.sa - 146.83) < 0.01);
     assert.equal(h.S.frames.length, cancel === 'clear' ? 0 : frames.length);
   });
   test(`R1 actual app: ${cancel} cancels a delayed WAV download`, async () => {
     const download = deferred(), h = appHarness({ fetchDemo: () => download.promise });
     await flush(); const start = h.playDemo(1); await flush(); h[cancel](); download.resolve(wavResponse); await start;
-    assertIdle(h); assert.equal(h.S.raga.id, 'yaman');
+    assertIdle(h); assert.equal(h.S.raga.id, 'bhupali');
   });
 }
 test('R1 actual app: older successful download cannot replace a newer demo or its frames', async () => {
@@ -51,7 +51,7 @@ for (const source of ['toggleMic', 'playReference']) {
     await flush(); const start = h.playDemo(1); await flush(); await h[source]();
     const frames = h.S.frames; decoded.resolve({}); await start;
     assert.equal(h.S.source, source === 'toggleMic' ? 'mic' : 'play');
-    assert.equal(h.S.raga.id, 'yaman'); assert.equal(h.S.frames, frames);
+    assert.equal(h.S.raga.id, 'bhupali'); assert.equal(h.S.frames, frames);
   });
 }
 test('actual app: Stop rejects late mic permission and stops every late track', async () => {
@@ -65,7 +65,7 @@ test('actual app: a demo awaiting its manifest displays cancellable loading afte
   const manifest = deferred(), permission = deferred();
   const h = appHarness({ manifest: manifest.promise, getUserMedia: () => permission.promise });
   const mic = h.toggleMic(), demo = h.playDemo(1);
-  assert.match(h.$('status').textContent, /demo.*Stop/i); assert.equal(h.$('btnMic').textContent, 'Start mic');
+  assert.match(h.$('status').textContent, /demo.*Stop/i); assert.equal(h.$('btnMic').textContent, 'Use my voice');
   h.clear(); manifest.resolve({ json: async () => [] }); permission.resolve({ getTracks: () => [] });
   await Promise.all([mic, demo]); assertIdle(h); assert.equal(h.$('status').textContent, 'Cleared.');
 });
@@ -105,4 +105,42 @@ test('R2 actual HUD: a passing Ma never becomes red; a new session has no inheri
 test('actual labels distinguish omitted Ma from komal Re in Bhupali and shuddha Ma in Yaman', () => {
   const h = appHarness(); h.setRaga('bhupali'); assert.equal(h.slipWord(5), 'Varjit'); assert.equal(h.slipWord(1), 'Outside basic scale');
   h.setRaga('yaman'); assert.equal(h.slipWord(5), 'Outside basic scale');
+});
+
+for (const source of ['play', 'mic']) {
+  test(`round 4: new ${source} session clears the old red alert and its timeout`, () => {
+    const h = appHarness(); h.setRaga('bhupali'); h.beginSession('mic'); hold(h, 5);
+    assert.ok(h.$('banner').classList.contains('show'));
+    assert.ok(h.timers.size > 0);
+    h.beginSession(source);
+    assert.equal(h.$('banner').classList.contains('show'), false);
+    assert.equal(h.$('banner').textContent, '');
+    assert.equal(h.timers.size, 0);
+    hold(h, 5); assert.ok(h.$('banner').classList.contains('show'), 'fresh session can announce its own slip');
+  });
+}
+
+test('first-use actions share the existing demo/mic paths and default to the Bhupali exercise', async () => {
+  const h = appHarness({ getUserMedia: async () => ({ getTracks: () => [] }) });
+  assert.equal(h.S.raga.id, 'bhupali'); assert.equal(h.$('raga').value, 'bhupali');
+  await h.$('heroDemo').onclick();
+  assert.equal(h.S.raga.id, 'bhupali'); assert.equal(h.S.sa, 220); assert.equal(h.S.source, 'play');
+  assert.equal(h.$('overlayHint').style.display, 'none');
+  await h.$('btnMic').onclick();
+  assert.equal(h.S.source, 'mic'); assert.equal(h.$('btnMic').textContent, 'Stop mic');
+  h.setRaga('durga'); await h.$('btnMic').onclick(); await h.$('btnMic').onclick();
+  assert.equal(h.S.raga.id, 'durga', 'voice action preserves a deliberately chosen raga');
+});
+test('denied first-use microphone leaves a usable labelled example fallback', async () => {
+  const h = appHarness(); await h.$('btnMic').onclick();
+  assertIdle(h); assert.match(h.$('status').textContent, /Microphone unavailable.*demo/);
+  assert.equal(h.$('btnMic').textContent, 'Use my voice');
+  await h.$('heroDemo').onclick(); assert.equal(h.S.source, 'play');
+});
+test('Space on expandable controls or a button keeps native activation; body shortcut still starts mic', async () => {
+  const h = appHarness({ getUserMedia: async () => ({ getTracks: () => [] }) });
+  for (const target of ['summary', 'button', 'a']) {
+    const e = h.key(' ', target); await flush(); assertIdle(h); assert.equal(e.prevented, false);
+  }
+  const e = h.key(' ', 'body'); await flush(); assert.equal(e.prevented, true); assert.equal(h.S.source, 'mic');
 });

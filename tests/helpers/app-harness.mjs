@@ -17,7 +17,8 @@ export function deferred() {
 export const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
-  const elements = new Map(), starts = [];
+  const elements = new Map(), starts = [], timers = new Map(), listeners = new Map();
+  let nextTimer = 1;
   let clock = 0;
   function element() {
     const classes = new Set();
@@ -40,19 +41,25 @@ export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
     createBuffer() { return { copyToChannel() {} }; }
     decodeAudioData(ab) { return decode ? decode(ab) : Promise.resolve({}); }
   }
-  const document = { getElementById: $, body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {} };
+  const document = { getElementById: $, body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (type, fn) => listeners.set(type, fn) };
   const context = vm.createContext({
     ...pitch, ...swara, ...ragas, ...analysis, ...synth, ...hud,
     provisionalStatus: hud.provisional, createGuard, drawRiver() {}, renderPoster() {},
     window: { AudioContext }, document,
     navigator: { mediaDevices: { getUserMedia: getUserMedia || (() => Promise.reject({ name: 'NotAllowedError' })) } },
     performance: { now: () => clock * 1000 }, requestAnimationFrame() {},
-    setTimeout() {}, clearTimeout() {}, location: { search: '' }, URLSearchParams,
+    setTimeout(fn) { const id = nextTimer++; timers.set(id, fn); return id; },
+    clearTimeout(id) { timers.delete(id); }, location: { search: '' }, URLSearchParams,
     fetch: (url) => url.endsWith('demos.json')
       ? (manifest || Promise.resolve({ json: async () => [{ file: 'a.wav', raga: 'yaman', sa: 146.83, title: 'A' }, { file: 'b.wav', raga: 'bhupali', sa: 220, title: 'B' }] }))
       : fetchDemo ? fetchDemo(url) : Promise.resolve({ arrayBuffer: async () => new ArrayBuffer(1) }),
   });
   const source = readFileSync(new URL('../../js/app.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
   vm.runInContext(source + '\nglobalThis.app = { S, playDemo, toggleMic, playReference, stopSource, beginSession, pushFrame, refreshAnalysis, render, setRaga, setSa, setTuning, slipWord };', context);
-  return { ...context.app, $, starts, now(t) { clock = t; }, clear() { $('btnClear').onclick(); } };
+  return { ...context.app, $, starts, timers, now(t) { clock = t; }, clear() { $('btnClear').onclick(); },
+    key(key, tag) {
+      const e = { key, target: { matches: (selectors) => selectors.split(',').includes(tag) }, prevented: false, preventDefault() { this.prevented = true; } };
+      listeners.get('keydown')(e); return e;
+    },
+  };
 }

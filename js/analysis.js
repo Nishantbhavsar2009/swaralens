@@ -5,7 +5,7 @@ import { nearestSwara } from './swara.js';
 export const DEFAULTS = {
   zone: 55,         // cents: frame belongs to a swara if within this of its ideal pitch
   minNote: 0.15,    // seconds a swara must be held to count as a note
-  maxFrameGap: 0.2, // seconds between consecutive observations before a run is split (supports sampling down to ~5 fps)
+  maxFrameGap: 0.2, // seconds between observations: breaks held notes, glides and rendered continuity
   gapTol: 0.07,     // seconds of out-of-zone/unvoiced tolerated inside one note (vibrato, glitches)
   maxSlope: 160,    // cents/s: faster movement through a swara is a glide, not a note
   meendMax: 1.6,    // longest glide (s) between two notes
@@ -52,6 +52,7 @@ function isGradualGlide(frames, a, b, o) {
   let steps = 0, agree = 0, maxStep = 0;
   for (let k = lo - 1; k <= hi + 1; k++) {
     if (frames[k].cents == null) return false; // unvoiced break: not a continuous glide
+    if (k > lo - 1 && frames[k].t - frames[k - 1].t > o.maxFrameGap) return false; // includes both held-note endpoints
     if (k > lo - 1) { const d = frames[k].cents - frames[k - 1].cents; maxStep = Math.max(maxStep, Math.abs(d)); if (Math.abs(d) > 2) { steps++; if (Math.sign(d) === dir) agree++; } }
     if (k >= lo && k <= hi) mid.push(frames[k].cents);
   }

@@ -20,6 +20,10 @@ const browser = await chromium.launch({ executablePath: exe, headless: true, arg
   '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fakeWav}`] });
 const results = []; const ok = (n, c, d = '') => { results.push(c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : '')); };
 const errors = [];
+async function chooseDemo(p, i) {
+  if (!(await p.locator('#practiceTools').evaluate((el) => el.open))) await p.locator('#practiceTools summary').click();
+  await p.click(`.demo[data-i="${i}"]`);
+}
 async function exportPng(p, name) {
   try {
     const [download] = await Promise.all([p.waitForEvent('download'), p.click('#btnExport')]);
@@ -44,13 +48,16 @@ let p = await newPage();
 await p.screenshot({ path: shots + '/01-home.png' });
 ok('page title', (await p.title()).includes('SwaraLens'));
 ok('5 ragas listed', (await p.locator('#raga option').count()) === 5);
+ok('first use defaults to Bhupali; secondary settings are collapsed', await p.inputValue('#raga') === 'bhupali'
+  && !(await p.locator('#practiceTools').evaluate((el) => el.open)) && !(await p.locator('#tuning').isVisible()));
 ok('first screen: hero demo button and colour key visible', await p.locator('#heroDemo').isVisible() && await p.locator('.legend').isVisible());
 { const hp = await newPage(); await hp.click('#heroDemo'); await hp.waitForTimeout(2500);
   const st = await hp.evaluate(() => ({ source: window.__swara.source, raga: window.__swara.raga.id || window.__swara.raga.name, frames: window.__swara.frames.length }));
-  ok('hero button starts the Bhupali demo and hides itself', st.source === 'play' && /bhup/i.test(st.raga) && st.frames > 0 && !(await hp.locator('#overlayHint').isVisible()), JSON.stringify(st));
+  ok('primary example starts Bhupali; actions persist and idle hint hides', st.source === 'play' && /bhup/i.test(st.raga) && st.frames > 0
+    && await hp.locator('#heroDemo').isVisible() && await hp.locator('#btnMic').isVisible() && !(await hp.locator('#overlayHint').isVisible()), JSON.stringify(st));
   await hp.context().close(); }
 // Demo 2: Bhupali with slips
-await p.click('.demo[data-i="1"]');
+await p.click('#heroDemo');
 await p.waitForTimeout(5500);
 await p.screenshot({ path: shots + '/02-demo-live.png' });
 await p.waitForTimeout(6500);
@@ -62,7 +69,7 @@ await p.screenshot({ path: shots + '/03-demo-slips.png' });
 // export
 await exportPng(p, '04-session-poster.png');
 // Demo 1 + presenter
-await p.click('.demo[data-i="0"]'); await p.waitForTimeout(13500);
+await chooseDemo(p, 0); await p.waitForTimeout(13500);
 s = await summary(p); ok('demo yaman: no slips', s && s.slips.length === 0 && s.notes >= 12, JSON.stringify(s));
 await p.keyboard.press('p'); await p.waitForTimeout(400);
 await p.screenshot({ path: shots + '/05-presenter.png' });
@@ -75,7 +82,7 @@ await p.selectOption('#raga', 'yaman'); await p.selectOption('#sa', { index: 2 }
 s = await summary(p); ok('fake mic: notes detected', s && s.notes >= 6, JSON.stringify(s));
 await p.screenshot({ path: shots + '/07-mic.png' });
 // Demo 3: glides found, no false slips
-await p.click('.demo[data-i="2"]'); await p.waitForTimeout(13500);
+await chooseDemo(p, 2); await p.waitForTimeout(13500);
 s = await summary(p); ok('demo bhairav: meends found, no slips', s && s.meends >= 2 && s.slips.length === 0, JSON.stringify(s));
 // M5 regression: Start mic -> Stop -> permission resolves later must NOT start a session
 const q = await newPage();
@@ -84,22 +91,22 @@ await q.evaluate(() => { window.__tracksStopped = 0; window.__resolveMic = null;
 await q.click('#btnMic'); await q.click('#btnStop'); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(600);
 const st1 = await q.evaluate(() => ({ running: window.__swara.running, source: window.__swara.source, stopped: window.__tracksStopped }));
 ok('M5: Stop cancels a pending mic start', !st1.running && st1.source === null && st1.stopped >= 1, JSON.stringify(st1));
-await q.click('#btnMic'); await q.click('.demo[data-i="0"]'); await q.waitForTimeout(500); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(800);
+await q.click('#btnMic'); await chooseDemo(q, 0); await q.waitForTimeout(500); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(800);
 const st2 = await q.evaluate(() => ({ source: window.__swara.source }));
 ok('M5: demo started while mic pending is not replaced by late permission', st2.source === 'play', JSON.stringify(st2));
 // R1: Stop while a demo is still downloading must not restart it; the newest click wins when downloads finish out of order
 const d1 = await newPage();
 await d1.route('**/demo/yaman-clean.wav', async (r) => { await new Promise((x) => setTimeout(x, 2500)); r.continue(); });
-await d1.click('.demo[data-i="0"]'); await d1.waitForTimeout(300); await d1.click('#btnStop'); await d1.waitForTimeout(3500);
+await chooseDemo(d1, 0); await d1.waitForTimeout(300); await d1.click('#btnStop'); await d1.waitForTimeout(3500);
 const r1 = await d1.evaluate(() => ({ running: window.__swara.running, source: window.__swara.source }));
 ok('R1: Stop during demo download keeps it stopped', !r1.running && r1.source === null, JSON.stringify(r1));
 const d2 = await newPage();
 await d2.route('**/demo/yaman-clean.wav', async (r) => { await new Promise((x) => setTimeout(x, 2500)); r.continue(); });
-await d2.click('.demo[data-i="0"]'); await d2.waitForTimeout(200); await d2.click('.demo[data-i="1"]'); await d2.waitForTimeout(4000);
+await chooseDemo(d2, 0); await d2.waitForTimeout(200); await d2.click('#heroDemo'); await d2.waitForTimeout(4000);
 const r2 = await d2.evaluate(() => ({ raga: document.getElementById('raga').value, source: window.__swara.source }));
 ok('R1: older slow demo does not override the newer one', r2.raga === 'bhupali' && r2.source === 'play', JSON.stringify(r2));
 // R2: sample the whole Ma and the following Ga correction, including chip state on every animation frame.
-const h = await newPage(); await h.click('.demo[data-i="1"]');
+const h = await newPage(); await h.click('#heroDemo');
 await h.waitForFunction(() => window.__swara.running && window.__swara.source === 'play');
 const samples = await h.evaluate(() => new Promise((res) => {
   const out = [], t0 = performance.now();
@@ -126,26 +133,41 @@ ok('R2: correction back to Ga clears slip HUD and chip', correction.length >= 3
 for (let k = 1; k <= 3; k++) await exportPng(h, `09-repeat-export-${k}.png`);
 // presenter mode still shows the status line
 await q.keyboard.press('p'); ok('presenter mode keeps status visible', await q.locator('#status').isVisible()); await q.keyboard.press('p');
-// Primary actions must be usable without scrolling, in both normal and presenter phone layouts.
-const m = await newPage(390, 844);
+// Native details must open with Space without invoking the body-level microphone shortcut.
+const native = await newPage(); await native.locator('#practiceTools summary').focus(); await native.keyboard.press('Space');
+ok('secondary controls open with native keyboard activation, without mic', await native.locator('#tuning').isVisible()
+  && await native.evaluate(() => window.__swara.source === null));
+// Denial uses a controlled platform boundary, not a real permission/device check.
+const denied = await newPage();
+await denied.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test denial', 'NotAllowedError'); }; });
+await denied.click('#btnMic'); await denied.waitForFunction(() => document.getElementById('status').textContent.includes('Microphone unavailable'));
+await denied.click('#heroDemo'); await denied.waitForFunction(() => window.__swara.source === 'play');
+ok('denied permission retains usable primary example', await denied.locator('#btnMic').isVisible());
+// A meaningful river area AND colour key must share the first viewport with the primary actions.
+for (const [width, height] of [[390, 844], [360, 740]]) {
+const m = await newPage(width, height);
 for (const presenter of [false, true]) {
   if (presenter) await m.click('#btnPresent');
-  await m.screenshot({ path: shots + (presenter ? '/10-mobile-presenter.png' : '/08-mobile.png') });
+  await m.screenshot({ path: `${shots}/mobile-${width}-${presenter ? 'presenter' : 'normal'}.png` });
   const geo = await m.evaluate(() => {
     const rect = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
     const inside = (b) => b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
-    const river = rect('#river'), side = rect('.side'), controls = rect('.controls'), status = rect('#status');
+    const river = rect('#river'), stage = rect('.stage'), side = rect('.side'), actions = rect('.practiceActions'), status = rect('#status'), legend = rect('.legend');
     const cards = [...document.querySelector('.side').children].filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.getBoundingClientRect());
-    return { micFirstScreen: inside(rect('#btnMic')), demoFirstScreen: inside(rect('.demo[data-i="1"]')),
+    return { micFirstScreen: inside(rect('#btnMic')), demoFirstScreen: inside(rect('#heroDemo')),
+      keyFirstScreen: inside(legend), visibleRiverHeight: Math.max(0, Math.min(river.bottom, innerHeight) - Math.max(0, river.top)),
       noOverflow: document.documentElement.scrollWidth <= innerWidth,
-      oneColumn: side.top >= river.bottom && Math.abs(side.left - river.left) <= 1 && Math.abs(side.right - river.right) <= 1
+      oneColumn: side.top >= stage.bottom && Math.abs(side.left - stage.left) <= 1 && Math.abs(side.right - stage.right) <= 1
         && cards.every((b, i) => !i || b.top >= cards[i - 1].bottom),
-      controlsBeforeRiver: controls.bottom <= status.top + 1 && status.bottom <= river.top + 1 };
+      controlsBeforeRiver: actions.bottom <= status.top + 1 && status.bottom <= legend.top + 1 && legend.bottom <= river.top + 1 };
   });
-  const mode = presenter ? 'mobile presenter' : 'mobile';
+  const mode = `${width}px mobile${presenter ? ' presenter' : ''}`;
   ok(mode + ': mic and main demo actions on first screen', geo.micFirstScreen && geo.demoFirstScreen, JSON.stringify(geo));
   ok(mode + ': one column, no horizontal overflow', geo.oneColumn && geo.noOverflow, JSON.stringify(geo));
   ok(mode + ': controls and status do not overlap river', geo.controlsBeforeRiver, JSON.stringify(geo));
+  ok(mode + ': colour key and >=180px of river on first screen', geo.keyFirstScreen && geo.visibleRiverHeight >= 180, JSON.stringify(geo));
+}
+await m.context().close();
 }
 ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

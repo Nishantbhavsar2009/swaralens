@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { yin, rms, freqToCents } from '../js/pitch.js';
 import { renderMelody, phraseEvents, renderTanpura, encodeWav16 } from '../js/synth.js';
-import { analyzeFrames, vibrato } from '../js/analysis.js';
+import { analyzeFrames, vibrato, DEFAULTS } from '../js/analysis.js';
 import { RAGAS } from '../js/ragas.js';
 import { slotCents } from '../js/swara.js';
 
@@ -184,4 +184,36 @@ test('N1: ordinary 60 / 30 / 15 fps sampling still forms one continuous note; ex
 test('N1: a sampling gap between two different notes is not a meend', () => {
   const fr = [...Array.from({ length: 40 }, (_, i) => ({ t: i / 60, cents: 0 })), ...Array.from({ length: 40 }, (_, i) => ({ t: 3 + i / 60, cents: slotCents(4, 0, 'just') }))];
   assert.equal(analyzeFrames(fr, RAGAS.yaman, { tuning: 'just' }).meends.length, 0);
+});
+
+const sampledGlide = () => Array.from({ length: 140 }, (_, i) => ({
+  t: i / 60, cents: i < 60 ? 0 : i >= 80 ? slotCents(4, 0) : (i - 60) / 20 * slotCents(4, 0),
+}));
+test('F1: continuous glide survives; gaps at either endpoint or in the middle never count as meend', () => {
+  const control = analyzeFrames(sampledGlide(), RAGAS.yaman);
+  assert.equal(control.meends.length, 1);
+  const [a, b] = control.notes;
+  // Include the boundary pairs connecting the held notes to the intermediate samples.
+  for (const cut of [a.frameEnd + 1, 70, b.frameStart]) {
+    const frames = sampledGlide().map((f, i) => ({ ...f, t: f.t + (i >= cut ? 0.8 : 0) }));
+    const result = analyzeFrames(frames, RAGAS.yaman);
+    assert.equal(result.meends.length, 0, `gap before frame ${cut}`);
+    assert.ok(result.notes.every((n) => n.t1 - n.t0 < 1.1), 'no held note spans missing time');
+    applyAnalysis(frames, result);
+    assert.ok(frames.every((f) => f.st !== 'glide'), 'no continuous-glide colour across gap');
+  }
+});
+test('F1: sampling tolerance is configurable and silence inside a gradual transition rejects it', () => {
+  const frames = sampledGlide().map((f, i) => ({ ...f, t: f.t + (i >= 70 ? DEFAULTS.maxFrameGap : 0) }));
+  assert.equal(analyzeFrames(frames, RAGAS.yaman).meends.length, 0);
+  assert.equal(analyzeFrames(frames, RAGAS.yaman, { maxFrameGap: 0.25 }).meends.length, 1);
+  const silent = sampledGlide().map((f, i) => i === 70 ? { ...f, cents: null } : f);
+  assert.equal(analyzeFrames(silent, RAGAS.yaman).meends.length, 0);
+});
+test('F1: a sampling gap resets held-slip inheritance at the same tolerance as analysis', () => {
+  const prev = { t: 0, sw: 5, st: 'slip' };
+  for (const t of [0.19, 0.21]) {
+    const f = { t, sw: 5, st0: 'neutral' }; inheritHeld(prev, f);
+    assert.equal(f.st, t <= DEFAULTS.maxFrameGap ? 'slip' : 'neutral');
+  }
 });

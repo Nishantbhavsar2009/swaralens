@@ -5,6 +5,7 @@ import { nearestSwara } from './swara.js';
 export const DEFAULTS = {
   zone: 55,         // cents: frame belongs to a swara if within this of its ideal pitch
   minNote: 0.15,    // seconds a swara must be held to count as a note
+  maxFrameGap: 0.2, // seconds between consecutive observations before a run is split (supports sampling down to ~5 fps)
   gapTol: 0.07,     // seconds of out-of-zone/unvoiced tolerated inside one note (vibrato, glitches)
   maxSlope: 160,    // cents/s: faster movement through a swara is a glide, not a note
   meendMax: 1.6,    // longest glide (s) between two notes
@@ -78,7 +79,10 @@ export function analyzeFrames(frames, raga, opts = {}) {
     const id = lab[i];
     let start = i, end = i, j = i + 1;
     while (j < frames.length) {
-      if (lab[j] === id) { end = j; j++; continue; }
+      if (lab[j] === id) {
+        if (frames[j].t - frames[end].t > o.maxFrameGap) break; // unobserved time (stalled/suspended sampling) is never a held note
+        end = j; j++; continue;
+      }
       // look ahead: does id resume within gapTol?
       let k = j;
       while (k < frames.length && frames[k].t - frames[end].t <= o.gapTol && lab[k] !== id) k++;

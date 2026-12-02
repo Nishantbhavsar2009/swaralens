@@ -153,3 +153,35 @@ test('R2: a short passing tone never becomes a slip; correction returns to allow
   const fixed = simulate([...Array(30).fill(T), ...Array(40).fill(ma), ...Array(40).fill(T)], RAGAS.bhupali);
   assert.ok(fixed.includes('slip')); assert.equal(fixed.at(-1), 'ok');
 });
+
+// ---- round 3 regression tests (N1) ----
+test('N1: two isolated Ma observations 2 s apart are NOT a held note', () => {
+  const ma = slotCents(5, 0, 'just');
+  const a = analyzeFrames([{ t: 0, cents: ma }, { t: 2, cents: ma }], RAGAS.bhupali, { tuning: 'just' });
+  assert.equal(a.notes.length, 0); assert.equal(a.slips.length, 0); assert.equal(a.noteTime, 0);
+});
+test('N1: a 2.5 s sampling gap splits one note into two; total hold time is the observed time only', () => {
+  const ma = slotCents(5, 0, 'just'), fr = [];
+  for (let i = 0; i < 30; i++) fr.push({ t: i / 60, cents: ma });
+  for (let i = 0; i < 30; i++) fr.push({ t: 2.5 + i / 60, cents: ma });
+  const a = analyzeFrames(fr, RAGAS.bhupali, { tuning: 'just' });
+  assert.equal(a.notes.length, 2);
+  assert.ok(a.noteTime < 1.1, 'noteTime ' + a.noteTime);
+  assert.equal(a.slips.length, 2);
+});
+test('N1: ordinary 60 / 30 / 15 fps sampling still forms one continuous note; explicit silence still splits', () => {
+  const ma = slotCents(5, 0, 'just');
+  for (const fps of [60, 30, 15]) {
+    const a = analyzeFrames(Array.from({ length: fps * 2 }, (_, i) => ({ t: i / fps, cents: ma })), RAGAS.bhupali, { tuning: 'just' });
+    assert.equal(a.notes.length, 1, 'fps ' + fps);
+  }
+  const fr = [];
+  for (let i = 0; i < 30; i++) fr.push({ t: i / 60, cents: ma });
+  for (let i = 30; i < 180; i++) fr.push({ t: i / 60, cents: null });
+  for (let i = 180; i < 210; i++) fr.push({ t: i / 60, cents: ma });
+  assert.equal(analyzeFrames(fr, RAGAS.bhupali, { tuning: 'just' }).notes.length, 2);
+});
+test('N1: a sampling gap between two different notes is not a meend', () => {
+  const fr = [...Array.from({ length: 40 }, (_, i) => ({ t: i / 60, cents: 0 })), ...Array.from({ length: 40 }, (_, i) => ({ t: 3 + i / 60, cents: slotCents(4, 0, 'just') }))];
+  assert.equal(analyzeFrames(fr, RAGAS.yaman, { tuning: 'just' }).meends.length, 0);
+});

@@ -234,6 +234,22 @@ function fit() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   return d;
 }
+// Visual only: a soft ring "blooms" where a note settles (same nearest swara for BLOOM_SETTLE s). It does not affect analysis.
+const BLOOM_SETTLE = 0.15, BLOOM_LIFE = 1.1;
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+let blooms = [], bloomCand = null, bloomLast = '';
+function updateBlooms(head, tNow) {
+  if (!head) { bloomCand = null; bloomLast = ''; }
+  else if (!reducedMotion()) {
+    const n = nearestSwara(head.cents, S.tuning), key = n.slot + '/' + n.oct;
+    if (!bloomCand || bloomCand.key !== key) bloomCand = { key, since: head.t };
+    else if (key !== bloomLast && head.t - bloomCand.since >= BLOOM_SETTLE && head.st !== 'glide') {
+      bloomLast = key; blooms.push({ t: head.t, cents: head.cents, st: head.st, born: tNow });
+    }
+  }
+  blooms = blooms.filter((b) => tNow - b.born < BLOOM_LIFE && tNow >= b.born);
+  return blooms.map((b) => ({ t: b.t, cents: b.cents, st: b.st, age: (tNow - b.born) / BLOOM_LIFE }));
+}
 function render(tNow) {
   const d = fit(), pres = document.body.classList.contains('presenter');
   S.baseShown += (S.base - S.baseShown) * 0.12;
@@ -242,7 +258,7 @@ function render(tNow) {
   const head = lastVoiced && last === lastVoiced && S.running && tNow - lastVoiced.t < 0.2 ? lastVoiced : null;
   drawRiver(cx, canvas.width, canvas.height, S.frames, {
     tMin: tEnd - WINDOW_S, tMax: tEnd, base: S.baseShown, range: RANGE, raga: S.raga, tuning: S.tuning,
-    now: head, fontScale: d * (pres ? 1.35 : 1), gutter: 74 * d * (pres ? 1.25 : 1),
+    now: head, fontScale: d * (pres ? 1.35 : 1), gutter: 74 * d * (pres ? 1.25 : 1), blooms: updateBlooms(head, tNow),
   });
   const big = $('bigSwara'), bc = $('bigCents'), needle = $('needle');
   if (head) {
@@ -251,6 +267,7 @@ function render(tNow) {
     big.textContent = swaraLabel(n.slot, n.oct);
     big.className = 'bigSwara ' + (head.st === 'slip' ? 'slip' : !inZone || !allowed ? '' : Math.abs(n.off) <= DEFAULTS.inTune ? 'ok' : 'off');
     const o = Math.round(n.off);
+    bc.className = 'bigCents';
     bc.textContent = Math.abs(o) <= 3 ? 'in tune' : `${Math.abs(o)}¢ ${o > 0 ? 'sharp' : 'flat'}`;
     needle.style.left = (50 + Math.max(-50, Math.min(50, n.off)) * 0.9) + '%';
     renderChips(n, head);
@@ -352,13 +369,14 @@ function init() {
   S.gate = +$('gate').value / 1000;
   $('btnMic').onclick = toggleMic;
   document.querySelectorAll('.demo').forEach((b) => (b.onclick = () => playDemo(+b.dataset.i)));
+  $('heroDemo').onclick = () => playDemo(1); // Bhupali slips: shows in-tune, off-pitch and outside-raga colours in one clip
   $('btnRef').onclick = playReference;
   $('btnDrone').onclick = () => setDrone(!S.droneOn);
   $('btnStop').onclick = () => { stopSource(); refreshAnalysis(true); status('Stopped.'); };
   $('btnClear').onclick = () => {
     stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); lastVoiced = null;
     renderStats(); renderStrip(); $('overlayHint').style.display = '';
-    $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = '';
+    $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = 'your note appears here'; $('bigCents').className = 'bigCents idle';
     $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
     clearTimeout(bannerT); $('banner').classList.remove('show'); status('Cleared.');
   };

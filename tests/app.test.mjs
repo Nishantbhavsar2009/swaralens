@@ -93,7 +93,7 @@ test('actual HUD: Clear removes classes, cents, needle and cached chips before a
   const h = appHarness(); h.setRaga('bhupali'); h.beginSession('mic'); hold(h, 5);
   h.clear();
   assert.equal(h.$('bigSwara').className, 'bigSwara'); assert.equal(h.$('chips').innerHTML, '');
-  assert.equal(h.$('bigCents').textContent, ''); assert.equal(h.$('needle').style.left, '50%');
+  assert.equal(h.$('bigCents').textContent, 'your note appears here'); assert.equal(h.$('bigCents').className, 'bigCents idle'); assert.equal(h.$('needle').style.left, '50%');
   h.beginSession('mic'); hold(h, 5); assert.match(h.$('chips').innerHTML, /Varjit/);
 });
 test('R2 actual HUD: a passing Ma never becomes red; a new session has no inherited decision', () => {

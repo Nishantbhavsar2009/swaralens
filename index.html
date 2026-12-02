@@ -29,12 +29,19 @@
   <section class="stage">
     <canvas id="river" aria-label="Melody river: your pitch over time against the raga's swaras" role="img"></canvas>
     <div id="banner" class="banner" role="alert" aria-live="assertive"></div>
-    <div id="overlayHint" class="overlayHint">Press <b>Start mic</b> or choose a <b>demo</b> to watch the river draw itself.</div>
+    <div id="overlayHint" class="overlayHint">
+      <p class="heroLine">Sing a phrase. Watch your raga draw itself.</p>
+      <button id="heroDemo" class="primary hero" type="button">&#9654; Watch a demo (no mic needed)</button>
+      <p class="heroSub">Synthetic voice singing Raga Bhupali with two deliberate mistakes. Or press <b>Start mic</b> and sing.</p>
+    </div>
+    <ul class="legend" aria-label="Colour key">
+      <li><i class="k ok"></i>in tune</li><li><i class="k off"></i>off pitch</li><li><i class="k slip"></i>outside raga (held)</li><li><i class="k glide"></i>meend (glide)</li>
+    </ul>
   </section>
   <aside class="side">
     <div class="now">
       <div id="bigSwara" class="bigSwara">-</div>
-      <div id="bigCents" class="bigCents">&nbsp;</div>
+      <div id="bigCents" class="bigCents idle">your note appears here</div>
       <div class="meter" aria-hidden="true"><div class="mid"></div><div id="needle" class="needle"></div><span class="l">flat</span><span class="r">sharp</span></div>
       <div id="chips" class="chips"></div>
     </div>

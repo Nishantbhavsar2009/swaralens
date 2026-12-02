@@ -11,7 +11,7 @@ export const COLORS = {
  * frames: [{t, cents|null, st}]
  */
 export function drawRiver(ctx, w, h, frames, opts) {
-  const { tMin, tMax, base, range, raga, tuning = 'just', gutter = 74, fontScale = 1, glow = true, now = null } = opts;
+  const { tMin, tMax, base, range, raga, tuning = 'just', gutter = 74, fontScale = 1, glow = true, now = null, blooms = [] } = opts;
   ctx.save();
   ctx.clearRect(0, 0, w, h);
   const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -74,6 +74,15 @@ export function drawRiver(ctx, w, h, frames, opts) {
   }
   flush();
   ctx.shadowBlur = 0;
+  // note blooms: expanding, fading rings where a note settled (decorative)
+  for (const b of blooms) {
+    const col = COLORS[b.st] || COLORS.neutral, e = 1 - (1 - b.age) ** 3;
+    ctx.globalAlpha = 0.55 * (1 - b.age); ctx.strokeStyle = col; ctx.lineWidth = 2.5 * fontScale;
+    ctx.beginPath(); ctx.arc(X(b.t), Y(b.cents), (10 + 44 * e) * fontScale, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 0.25 * (1 - b.age);
+    ctx.beginPath(); ctx.arc(X(b.t), Y(b.cents), (6 + 22 * e) * fontScale, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   // head dot
   if (now && now.cents != null) {
     const x = X(now.t), y = Y(now.cents);

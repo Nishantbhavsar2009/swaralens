@@ -1,8 +1,8 @@
 import { KEY_TO_ID } from './swara.js';
 // Raga data. Notation: S r R g G m M P d D n N  (lowercase = komal, M = tivra Ma, m = shuddha Ma).
 // Trailing "'" = taar (upper octave) saptak, leading "." = mandra (lower octave), e.g. ".N" = mandra Ni.
-// Sources: see README "Sources" (Bhatkhande thaat system; standard raga references). Different gharanas
-// differ on vadi/samvadi and on some phrases; we follow the commonly published Bhatkhande-school values.
+// Sources, audit date and selected teaching variants: docs/RAGA_SOURCES.md. Traditions can differ.
+// Reference phrases are our original illustrations, not authoritative pakad; musician review remains open.
 export const RAGAS = {
   yaman: {
     id: 'yaman', name: 'Yaman', thaat: 'Kalyan', jati: 'Sampurna-Sampurna (7 / 7)',

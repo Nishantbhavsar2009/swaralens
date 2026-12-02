@@ -1,0 +1,58 @@
+// Executes the real app functions with controlled platform boundaries. This is not a browser/audio-device test.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as pitch from '../../js/pitch.js';
+import * as swara from '../../js/swara.js';
+import * as ragas from '../../js/ragas.js';
+import * as analysis from '../../js/analysis.js';
+import * as synth from '../../js/synth.js';
+import * as hud from '../../js/hud.js';
+import { createGuard } from '../../js/micguard.js';
+
+export function deferred() {
+  let resolve, reject;
+  const promise = new Promise((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+}
+export const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
+  const elements = new Map(), starts = [];
+  let clock = 0;
+  function element() {
+    const classes = new Set();
+    return {
+      textContent: '', innerHTML: '', className: '', value: '', options: [], style: {}, dataset: {},
+      classList: { add: (k) => classes.add(k), remove: (k) => classes.delete(k), contains: (k) => classes.has(k), toggle(k, force) { const on = force ?? !classes.has(k); if (on) classes.add(k); else classes.delete(k); return on; } },
+      appendChild(o) { this.options.push(o); }, setAttribute() {},
+      getBoundingClientRect: () => ({ width: 800, height: 500 }), getContext: () => ({}),
+    };
+  }
+  const $ = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  $('gate').value = '8';
+  const audioNode = () => ({ connect() {}, disconnect() {}, stop() {}, start() { starts.push(this); }, gain: { value: 0 } });
+  class AudioContext {
+    state = 'running'; sampleRate = 48000; destination = {};
+    createAnalyser() { return { ...audioNode(), fftSize: 2048, getFloatTimeDomainData() {} }; }
+    createGain = audioNode;
+    createBufferSource = audioNode;
+    createMediaStreamSource = audioNode;
+    createBuffer() { return { copyToChannel() {} }; }
+    decodeAudioData(ab) { return decode ? decode(ab) : Promise.resolve({}); }
+  }
+  const document = { getElementById: $, body: element(), createElement: element, querySelectorAll: () => [], addEventListener() {} };
+  const context = vm.createContext({
+    ...pitch, ...swara, ...ragas, ...analysis, ...synth, ...hud,
+    provisionalStatus: hud.provisional, createGuard, drawRiver() {}, renderPoster() {},
+    window: { AudioContext }, document,
+    navigator: { mediaDevices: { getUserMedia: getUserMedia || (() => Promise.reject({ name: 'NotAllowedError' })) } },
+    performance: { now: () => clock * 1000 }, requestAnimationFrame() {},
+    setTimeout() {}, clearTimeout() {}, location: { search: '' }, URLSearchParams,
+    fetch: (url) => url.endsWith('demos.json')
+      ? (manifest || Promise.resolve({ json: async () => [{ file: 'a.wav', raga: 'yaman', sa: 146.83, title: 'A' }, { file: 'b.wav', raga: 'bhupali', sa: 220, title: 'B' }] }))
+      : fetchDemo ? fetchDemo(url) : Promise.resolve({ arrayBuffer: async () => new ArrayBuffer(1) }),
+  });
+  const source = readFileSync(new URL('../../js/app.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
+  vm.runInContext(source + '\nglobalThis.app = { S, playDemo, toggleMic, playReference, stopSource, beginSession, pushFrame, refreshAnalysis, render, setRaga, setSa, setTuning, slipWord };', context);
+  return { ...context.app, $, starts, now(t) { clock = t; }, clear() { $('btnClear').onclick(); } };
+}

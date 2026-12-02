@@ -1,8 +1,10 @@
 # SwaraLens: see your raga as you sing it
 
-Sing, hum or play one melody line and watch your **swaras** draw themselves on a live, scrolling *melody river*, laid over the
-allowed notes of a Hindustani raga. Slip into a **varjit** (excluded) note and the river flashes red. Slides between notes are
-recognised as **meend**, steady pitch oscillation is reported (fast vibrato vs slow, andolan-like), and held notes get an intonation (cents) offset, plus a steadiness score for notes that are not oscillating. Export the session as an image.
+In a basic Bhupali exercise, hold Ma, see red, then return to Ga to make the correction visible. SwaraLens makes that
+practice moment visible: sing, hum or play one melody line and watch your **swaras** draw themselves on a live, scrolling *melody river*.
+Held notes outside the selected raga's basic scale flash red; **varjit** means a traditionally omitted swara, such as Ma in Bhupali.
+The app estimates **meend** (gradual glides) and fast or slow pitch oscillation (andolan-like for the slow estimate, without judging ornament quality).
+It reports intonation in cents, with steadiness for non-oscillating held notes. Export the retained session as an image.
 
 Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and visualising artistic expression / teaching creative skills).
 
@@ -14,14 +16,14 @@ Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and v
 
 ## What it does
 - Real-time pitch detection in the browser (YIN, Web Audio `AnalyserNode`, ~43 ms window).
-- Calibrate your **Sa** (pick a note, or hold your Sa and press *Set Sa from voice*).
-- Maps pitch to the 12 swara positions in **just intonation** (5-limit) or equal temperament, across mandra / madhya / taar octaves.
-- **5 ragas**: Yaman, Bhairav, Bhupali, Durga, Kafi, each with aroha, avaroha, vadi, samvadi, varjit swaras and time of day.
-- **Varjit flagging** (only for notes held >= 150 ms, which reduces false alarms from glides but is a heuristic, not a guarantee), out-of-tune notes in amber, **meend** detection, a pitch-oscillation estimate (rate/extent, fast or slow; an estimate, not a judgement of ornament quality), per-note steadiness and **allowed-note adherence %** (share of held-note time on notes of the basic scale; it does not check phrases, direction or expression).
-- **Reference phrase** button per raga (synthesised at your Sa) so you can sing it back.
+- Calibrate your **Sa** (pick a note, or start the mic, press *Set Sa from voice*, then hold your Sa for two seconds).
+- Maps pitch to 12 reference positions in **just intonation** (5-limit) or equal temperament, across mandra / madhya / taar octaves. These are tuning models, not definitive pitches for every swara in every performance.
+- **5 ragas**: Yaman, Bhairav, Bhupali, Durga, Kafi, each with aroha, avaroha, vadi, samvadi, traditionally omitted swaras, outside-scale variants and time of day.
+- **Outside-basic-scale flagging** (only for notes held >= 150 ms, which reduces false alarms from glides but is a heuristic, not a guarantee), out-of-tune notes in amber, **meend** detection, a pitch-oscillation estimate (rate/extent, fast or slow; an estimate, not a judgement of ornament quality), steadiness for non-oscillating held notes and **allowed-note adherence %** (share of held-note time on notes of the basic scale; it does not check phrases, direction or expression).
+- **Reference phrase** button per raga: an original illustrative phrase synthesised at your Sa. Listen, then practise singing it back; there is no overlaid reference or phrase-similarity score.
 - Optional synthesised **tanpura** drone (Pa-Sa-Sa-Sa).
 - **Presenter mode** (`P`), fullscreen (`F`), big visuals, keyboard shortcuts, dark theme.
-- **Export session image** (PNG poster of the whole session).
+- **Export session image** (PNG poster of retained history). Press **Stop** before exporting a microphone result.
 - 3 bundled **demo recordings** (synthesised voices, see below) so it demos instantly without a mic.
 
 ## Run locally
@@ -41,7 +43,8 @@ js/pitch.js     YIN fundamental-frequency estimator (pure)
 js/swara.js     12 swara slots, tunings, frequency <-> swara mapping
 js/ragas.js     raga data + reference phrases
 js/analysis.js  frames -> notes, meends, oscillation, steadiness, out-of-scale notes, session stats (pure)
-js/micguard.js  guards async microphone starts (Stop cancels a pending permission request)
+js/micguard.js  guards async mic/demo starts (Stop cancels pending permission/download/decode)
+js/hud.js       per-frame provisional and held-note display status
 js/synth.js     offline synthesis of sung-like melodies and tanpura (pure)
 js/river.js     canvas melody river renderer   js/poster.js  session image renderer
 js/app.js       Web Audio wiring, UI, presenter mode
@@ -71,19 +74,17 @@ They are **not** recordings of a real singer, and no third-party audio is used. 
 The "Bhupali slips" demo contains a deliberate Ma slip and a Ga sung 32 cents flat.
 
 ## Limits (honest)
-- History is capped at about 10 minutes (36,000 frames at 60 fps); older frames are dropped, so very long sessions only report the most recent part.
+- History is capped at 36,000 frames (about 10 minutes at 60 fps, 5 at 120 fps); older frames are dropped in batches. Statistics and posters cover retained history, so long sessions lose their earliest part. Starting a new mic/demo/reference session also replaces the preceding result.
 - Meend needs sampled, gradual movement (no single frame may carry about a third or more of the pitch change) between two held notes (a bare jump is not a glide); very fast glides may be missed.
-- The "varjit" flag means a note outside the selected basic scale. In Bhairav and Kafi nothing is omitted, and artists do touch other variants in context, so treat flags there as "outside this basic exercise", not mistakes.
+- Red means a held note outside the selected basic scale. Only traditionally omitted swaras are called **varjit**; other excluded variants are labelled outside basic scale. Yaman, Bhairav and Kafi omit no scale degrees in this model. Artists may use variants in context (notably shuddha Ga/Ni in Kafi), so a flag does not establish a musical mistake.
 - Monophonic only: one voice or melodic instrument. A loud tanpura/harmonium in the same mic will degrade tracking; use headphones for the drone.
 - Pitch only, not timbre or rhythm. It is not a raga *recogniser* and does not grade authenticity of phrases (pakad).
 - Real gamaka and shruti practice are richer than a 12-slot model; notes are matched to the nearest of 12 positions within +/-55 cents.
-- Raga facts follow the commonly published Bhatkhande-school values; gharanas differ (e.g. Durga's vadi). Ask your guru.
-- Tested in desktop Chromium (headless, with a fake microphone fed from the demo audio). Not tested on Safari/Firefox or on every phone.
+- Raga data uses the selected teaching forms and sources in [`docs/RAGA_SOURCES.md`](docs/RAGA_SOURCES.md). Traditions can differ; a musician has not reviewed these cards or original illustrative reference phrases.
+- Tested in desktop Chromium (headless, with a fake microphone fed from synthetic demo audio). Real laptop-mic/singer tests and teacher review remain open. Safari/Firefox and physical phones remain unverified.
 
 ## Sources
-- V. N. Bhatkhande, *Hindustani Sangeet Paddhati* (thaat system; raga attributes per the Bhatkhande school).
-- Wikipedia articles *Raag Yaman*, *Bhairav (raga)*, *Bhoopali*, *Durga (raga)*, *Kafi (raga)* and *Thaat* for aroha/avaroha, vadi/samvadi, jati and time.
-- Tanarang raga pages (tanarang.com/raag-yaman, -bhairav, -bhoopali, -durga, -kafi) and Sangeetapriya's Durga classroom material (see docs/RAGA_SOURCES.md for URLs and the chosen variants).
+- Raga teaching data: Tanarang's individual raga pages and Sangeetapriya's named-artist Durga classroom material, linked per raga with chosen variants and audit date in [`docs/RAGA_SOURCES.md`](docs/RAGA_SOURCES.md).
 - A. de Cheveign&eacute; and H. Kawahara, "YIN, a fundamental frequency estimator for speech and music", *J. Acoust. Soc. Am.* 111(4), 2002.
 - 5-limit just-intonation ratios (16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8) for swara positions.
 

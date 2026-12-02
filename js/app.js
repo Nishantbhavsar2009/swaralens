@@ -91,10 +91,12 @@ function playBuffer(buf, label) {
 let demosReady = Promise.resolve();
 async function playDemo(i) {
   const token = micGuard.supersede(); // newer source choice: invalidates pending mic permission and older demo downloads
+  if (S.source !== 'mic') $('btnMic').textContent = 'Start mic';
+  status('Preparing demo... (press Stop to cancel)');
   await demosReady; // a click right after page load waits for the demo list
   if (!micGuard.isCurrent(token)) return;
   const d = S.demos[i]; if (!d) { status('Demo list unavailable: check your connection and reload.'); return; }
-  ensureAudio(); status('Loading ' + d.title + '...');
+  ensureAudio(); status('Loading ' + d.title + '... (press Stop to cancel)');
   try {
     const ab = await (await fetch('demo/' + d.file)).arrayBuffer();
     if (!micGuard.isCurrent(token)) return; // Stop / Clear / another source was chosen while downloading
@@ -128,6 +130,7 @@ function setDrone(on) {
 function setRaga(id) { S.raga = RAGAS[id]; $('raga').value = id; renderRagaCard(); restyleAll(); }
 function setSa(freq, why) {
   S.sa = freq;
+  S.recent = []; // raw cents from the previous tonic are not valid in this coordinate system
   const sel = $('sa');
   const hit = [...sel.options].find((o) => !o.dataset.custom && Math.abs(+o.value - freq) < 0.02);
   if (hit) sel.value = hit.value;
@@ -149,7 +152,7 @@ function restyleAll() { S.frames.forEach(provisional); refreshAnalysis(true); }
 function refreshAnalysis(full) {
   if (full) {
     const a = analyzeFrames(S.frames, S.raga, opts());
-    S.analysis = a; applyAnalysis(S.frames, a); S.lastFull = performance.now(); renderStats(); renderStrip(); return a;
+    S.analysis = a; S.tail = a; applyAnalysis(S.frames, a); S.lastFull = performance.now(); renderStats(); renderStrip(); return a;
   }
   const n = S.frames.length; if (!n) return null;
   let i = n - 1; const tMin = S.frames[n - 1].t - 8;
@@ -236,7 +239,7 @@ function render(tNow) {
   S.baseShown += (S.base - S.baseShown) * 0.12;
   const last = S.frames[S.frames.length - 1];
   const tEnd = S.running ? tNow : (last ? last.t : WINDOW_S);
-  const head = lastVoiced && S.running && tNow - lastVoiced.t < 0.2 ? lastVoiced : null;
+  const head = lastVoiced && last === lastVoiced && S.running && tNow - lastVoiced.t < 0.2 ? lastVoiced : null;
   drawRiver(cx, canvas.width, canvas.height, S.frames, {
     tMin: tEnd - WINDOW_S, tMax: tEnd, base: S.baseShown, range: RANGE, raga: S.raga, tuning: S.tuning,
     now: head, fontScale: d * (pres ? 1.35 : 1), gutter: 74 * d * (pres ? 1.25 : 1),
@@ -354,7 +357,10 @@ function init() {
   $('btnStop').onclick = () => { stopSource(); refreshAnalysis(true); status('Stopped.'); };
   $('btnClear').onclick = () => {
     stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); lastVoiced = null;
-    renderStats(); renderStrip(); $('overlayHint').style.display = ''; $('bigSwara').textContent = '-'; $('chips').innerHTML = ''; status('Cleared.');
+    renderStats(); renderStrip(); $('overlayHint').style.display = '';
+    $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = '';
+    $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
+    clearTimeout(bannerT); $('banner').classList.remove('show'); status('Cleared.');
   };
   $('btnExport').onclick = exportImage;
   $('btnPresent').onclick = togglePresent; $('btnFull').onclick = toggleFull;

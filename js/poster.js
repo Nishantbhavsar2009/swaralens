@@ -1,4 +1,4 @@
-// Session poster: renders the whole session as a shareable PNG.
+// Session poster: renders the retained history as a shareable PNG.
 import { drawRiver, COLORS } from './river.js';
 import { SWARAS } from './swara.js';
 
@@ -14,7 +14,7 @@ export function renderPoster(session, raga, tuning, analysis) {
   ctx.fillText('SwaraLens', 60, 90);
   ctx.fillStyle = COLORS.text; ctx.font = '400 30px ui-sans-serif, system-ui, sans-serif';
   const dur = session.length ? session[session.length - 1].t - session[0].t : 0;
-  ctx.fillText(`Raga ${raga.name}  ·  ${raga.thaat} thaat  ·  ${dur.toFixed(0)} s session`, 60, 138);
+  ctx.fillText(`Raga ${raga.name}  ·  ${raga.thaat} thaat  ·  ${dur.toFixed(0)} s retained`, 60, 138);
   ctx.fillStyle = COLORS.dim; ctx.font = '22px ui-sans-serif, system-ui, sans-serif';
   ctx.fillText(`Allowed: ${raga.allowed.map((k) => SWARAS.find((s) => s.key === k).label).join(' ')}   ·   Vadi ${SWARAS.find((s) => s.key === raga.vadi).label}, Samvadi ${SWARAS.find((s) => s.key === raga.samvadi).label}`, 60, 176);
   // river
@@ -56,7 +56,9 @@ export function renderPoster(session, raga, tuning, analysis) {
     ctx.fillStyle = COLORS.dim; ctx.font = '20px ui-sans-serif, system-ui, sans-serif'; ctx.fillText(k, x, 1058);
   });
   ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '15px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('Allowed-note adherence = share of held-note time on notes of the raga\'s basic scale (not phrases or direction). Pitch tracked in the browser; demo voices are synthetic.', 60, 1074);
+  ctx.fillText('Allowed-note adherence = share of held-note time on the basic scale; not phrases or direction. Steadiness excludes detected oscillation.', 60, 1078);
+  const model = tuning === 'just' ? 'Just intonation' : 'Equal temperament';
+  ctx.fillText(`${model} reference model. Latest ~36,000 frames only; duration depends on frame rate. Bundled demo voices are synthetic.`, 60, 1096);
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '16px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right';
   ctx.fillText('Made with SwaraLens · runs entirely in your browser', W - 60, 60);
   return c;

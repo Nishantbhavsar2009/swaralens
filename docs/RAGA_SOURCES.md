@@ -4,6 +4,8 @@ Notation: `S R G m P D N` shuddha, `r g d n` komal, `M` tivra Ma, `.N` mandra, `
 Audited on 1 Dec 2026 against the published teaching pages below (via the Codex review in `REVIEW.md`); the data has **not** been reviewed by a
 practising Hindustani musician. Every raga here is a *basic teaching form*; the reference phrases are our own illustrations, not authoritative pakad.
 
+2 Dec 2026 maintenance check: re-opened the five Tanarang raga pages, Tanarang's Hindi Yaman explanation and the working Sangeetapriya Durga classroom page linked below. Musical inventories and vadi/samvadi pairs are unchanged. The English Yaman page includes Pa in its teaching ascent; the Hindi explanation describes reduced ascending Pa use. The chosen Pa-omitting illustration remains explicitly qualified. This source check is not musician validation.
+
 | Raga | Sources | Chosen form (code) | Variants / disagreements we know of |
 |---|---|---|---|
 | Yaman | https://tanarang.com/raag-yaman/ ; https://tanarang.com/%E0%A4%B0%E0%A4%BE%E0%A4%97-%E0%A4%AF%E0%A4%AE%E0%A4%A8/ ; https://books.openbookpublishers.com/10.11647/obp.0313.pdf#page=103 | Ascent `.N R G M D N S'` (Pa omitted), descent `S' N D P M G R S`; vadi Ga, samvadi Ni; tivra Ma only | The Pa-omitting ascent is a recognised treatment; a Pa-inclusive ascent is also taught. Pa is never flagged. Related forms (Yaman Kalyan) not covered. |

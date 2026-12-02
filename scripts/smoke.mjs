@@ -1,6 +1,6 @@
 // Headless smoke test: node scripts/smoke.mjs <baseUrl>   (uses bundled demo audio; fake mic = demo wav)
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 const base = (process.argv[2] || 'http://127.0.0.1:8137').replace(/\/$/, '');
 const root = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 // Screenshots go to $SHOTS_DIR (default: a temp dir) so the committed shots/ are never overwritten by accident.
-const shots = process.env.SHOTS_DIR || path.join(tmpdir(), 'swaralens-smoke'); mkdirSync(shots, { recursive: true });
+const outputRoot = process.env.SHOTS_DIR || tmpdir(); mkdirSync(outputRoot, { recursive: true });
+const shots = mkdtempSync(path.join(outputRoot, 'swaralens-smoke-'));
+console.log('Smoke artifacts: ' + shots);
 const cache = path.join(homedir(), 'Library/Caches/ms-playwright');
 // Browser: set CHROME=/path/to/chrome, or install one with `npx playwright-core install chromium` (then we use Playwright's default).
 const guess = [`${cache}/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`];
@@ -18,6 +20,18 @@ const browser = await chromium.launch({ executablePath: exe, headless: true, arg
   '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fakeWav}`] });
 const results = []; const ok = (n, c, d = '') => { results.push(c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : '')); };
 const errors = [];
+async function exportPng(p, name) {
+  try {
+    const [download] = await Promise.all([p.waitForEvent('download'), p.click('#btnExport')]);
+    const target = path.join(shots, name);
+    await download.saveAs(target);
+    const png = readFileSync(target);
+    const valid = png.length > 20000 && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      && png.toString('ascii', 12, 16) === 'IHDR' && png.readUInt32BE(16) === 1600 && png.readUInt32BE(20) === 1100
+      && png.subarray(-8, -4).toString('ascii') === 'IEND';
+    ok(name + ': saved PNG signature and 1600×1100 poster', valid && download.suggestedFilename().endsWith('.png') && await download.failure() === null, `bytes=${png.length}`);
+  } catch (e) { ok(name + ': saved PNG', false, e.message); }
+}
 async function newPage(w = 1440, h = 900) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true, permissions: ['microphone'] });
   const p = await ctx.newPage();
@@ -41,9 +55,7 @@ ok('demo bhupali: exactly one varjit slip (Ma)', s && s.slips.length === 1 && s.
 ok('demo bhupali: flat Ga flagged', s && s.flat);
 await p.screenshot({ path: shots + '/03-demo-slips.png' });
 // export
-const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnExport')]);
-await dl.saveAs(shots + '/04-session-poster.png');
-ok('export png downloaded', statSync(shots + '/04-session-poster.png').size > 20000);
+await exportPng(p, '04-session-poster.png');
 // Demo 1 + presenter
 await p.click('.demo[data-i="0"]'); await p.waitForTimeout(13500);
 s = await summary(p); ok('demo yaman: no slips', s && s.slips.length === 0 && s.notes >= 12, JSON.stringify(s));
@@ -81,21 +93,55 @@ await d2.route('**/demo/yaman-clean.wav', async (r) => { await new Promise((x) =
 await d2.click('.demo[data-i="0"]'); await d2.waitForTimeout(200); await d2.click('.demo[data-i="1"]'); await d2.waitForTimeout(4000);
 const r2 = await d2.evaluate(() => ({ raga: document.getElementById('raga').value, source: window.__swara.source }));
 ok('R1: older slow demo does not override the newer one', r2.raga === 'bhupali' && r2.source === 'play', JSON.stringify(r2));
-// R2: during the held Ma of demo 2, once the HUD shows red it must stay red (no flicker back to "not held yet")
-const h = await newPage(); await h.click('.demo[data-i="1"]'); await h.waitForTimeout(5000);
-const samples = await h.evaluate(() => new Promise((res) => { const out = []; const t0 = performance.now(); const f = () => { const b = document.getElementById('bigSwara'); out.push([b.textContent, b.className]); if (performance.now() - t0 < 1800) requestAnimationFrame(f); else res(out); }; f(); }));
-const firstSlip = samples.findIndex(([t, c]) => t === 'Ma' && c.includes('slip'));
-const flicker = samples.slice(Math.max(0, firstSlip)).slice(0, 12).some(([t, c]) => t === 'Ma' && !c.includes('slip'));
-ok('R2: held wrong note stays red on consecutive frames', firstSlip >= 0 && !flicker, `firstSlip=${firstSlip} samples=${samples.length}`);
-// repeated export x3
-for (let k = 0; k < 3; k++) { const [d] = await Promise.all([h.waitForEvent('download'), h.click('#btnExport')]); if (!d.suggestedFilename().endsWith('.png')) ok('export ' + k, false); }
-ok('export x3 downloads', true);
+// R2: sample the whole Ma and the following Ga correction, including chip state on every animation frame.
+const h = await newPage(); await h.click('.demo[data-i="1"]');
+await h.waitForFunction(() => window.__swara.running && window.__swara.source === 'play');
+const samples = await h.evaluate(() => new Promise((res) => {
+  const out = [], t0 = performance.now();
+  const f = () => {
+    const b = document.getElementById('bigSwara'), frames = window.__swara.frames;
+    out.push({ t: frames.at(-1)?.t || 0, note: b.textContent, cls: b.className,
+      chips: document.getElementById('chips').textContent, bad: !!document.querySelector('#chips .bad') });
+    if (performance.now() - t0 < 8000) requestAnimationFrame(f); else res(out);
+  }; f();
+}));
+const firstSlip = samples.findIndex((s) => s.note === 'Ma' && s.cls.includes('slip'));
+const correction = firstSlip < 0 ? [] : samples.slice(firstSlip + 1).filter((s) => s.note === 'Ga' && s.t < 7);
+const correctionStart = correction[0]?.t ?? 0;
+const held = firstSlip < 0 ? [] : samples.slice(firstSlip).filter((s) => s.note === 'Ma' && s.t < correctionStart);
+ok('R2: held Ma stays red throughout its held interval', held.length >= 6 && held.at(-1).t - held[0].t >= 0.15
+  && held.every((s) => s.cls.includes('slip')), `held=${held.length} firstSlip=${firstSlip}`);
+ok('R2: held Ma chip agrees with red HUD on every frame', held.length >= 6
+  && held.every((s) => s.bad && s.chips.includes('Varjit in Bhupali') && !s.chips.includes('Passing')));
+ok('R2: correction back to Ga clears slip HUD and chip', correction.length >= 3
+  && correction.filter((s) => s.cls.includes('ok')).length >= 3
+  && correction.every((s) => !s.cls.includes('slip') && !s.bad && s.chips.includes('In Bhupali')),
+  `correctedGa=${correction.length}`);
+// Every repeated export must save a real, correctly sized PNG; no unconditional pass.
+for (let k = 1; k <= 3; k++) await exportPng(h, `09-repeat-export-${k}.png`);
 // presenter mode still shows the status line
 await q.keyboard.press('p'); ok('presenter mode keeps status visible', await q.locator('#status').isVisible()); await q.keyboard.press('p');
-// mobile layout: river must not overlap the controls
-const m = await newPage(390, 844); await m.screenshot({ path: shots + '/08-mobile.png' });
-const geo = await m.evaluate(() => { const r = document.getElementById('river').getBoundingClientRect(), c = document.querySelector('.controls').getBoundingClientRect(); return { riverBottom: r.bottom, controlsTop: c.top + window.scrollY - window.scrollY }; });
-ok('mobile: river does not overlap controls', geo.riverBottom <= geo.controlsTop + 1, JSON.stringify(geo));
+// Primary actions must be usable without scrolling, in both normal and presenter phone layouts.
+const m = await newPage(390, 844);
+for (const presenter of [false, true]) {
+  if (presenter) await m.click('#btnPresent');
+  await m.screenshot({ path: shots + (presenter ? '/10-mobile-presenter.png' : '/08-mobile.png') });
+  const geo = await m.evaluate(() => {
+    const rect = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    const inside = (b) => b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
+    const river = rect('#river'), side = rect('.side'), controls = rect('.controls'), status = rect('#status');
+    const cards = [...document.querySelector('.side').children].filter((el) => getComputedStyle(el).display !== 'none').map((el) => el.getBoundingClientRect());
+    return { micFirstScreen: inside(rect('#btnMic')), demoFirstScreen: inside(rect('.demo[data-i="1"]')),
+      noOverflow: document.documentElement.scrollWidth <= innerWidth,
+      oneColumn: side.top >= river.bottom && Math.abs(side.left - river.left) <= 1 && Math.abs(side.right - river.right) <= 1
+        && cards.every((b, i) => !i || b.top >= cards[i - 1].bottom),
+      controlsBeforeRiver: controls.bottom <= status.top + 1 && status.bottom <= river.top + 1 };
+  });
+  const mode = presenter ? 'mobile presenter' : 'mobile';
+  ok(mode + ': mic and main demo actions on first screen', geo.micFirstScreen && geo.demoFirstScreen, JSON.stringify(geo));
+  ok(mode + ': one column, no horizontal overflow', geo.oneColumn && geo.noOverflow, JSON.stringify(geo));
+  ok(mode + ': controls and status do not overlap river', geo.controlsBeforeRiver, JSON.stringify(geo));
+}
 ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 process.exit(results.every(Boolean) ? 0 : 1);

@@ -47,17 +47,18 @@ function isGradualGlide(frames, a, b, o) {
   if (hi - lo + 1 < 3) return false; // need at least 3 intermediate frames
   const startC = nearestSwara(frames[a.frameEnd].cents, o.tuning).ideal, endC = nearestSwara(frames[b.frameStart].cents, o.tuning).ideal;
   if (Math.abs(endC - startC) < o.meendMin) return false;
-  const dir = Math.sign(endC - startC), mid = [];
-  let steps = 0, agree = 0;
+  const dir = Math.sign(endC - startC), mid = [], span = Math.abs(endC - startC);
+  let steps = 0, agree = 0, maxStep = 0;
   for (let k = lo - 1; k <= hi + 1; k++) {
     if (frames[k].cents == null) return false; // unvoiced break: not a continuous glide
-    if (k > lo - 1) { const d = frames[k].cents - frames[k - 1].cents; if (Math.abs(d) > 2) { steps++; if (Math.sign(d) === dir) agree++; } }
+    if (k > lo - 1) { const d = frames[k].cents - frames[k - 1].cents; maxStep = Math.max(maxStep, Math.abs(d)); if (Math.abs(d) > 2) { steps++; if (Math.sign(d) === dir) agree++; } }
     if (k >= lo && k <= hi) mid.push(frames[k].cents);
   }
   if (frames[hi + 1].t - frames[lo - 1].t < 0.06) return false;
   const a0 = Math.min(startC, endC) + 15, a1 = Math.max(startC, endC) - 15;
   const between = mid.filter((c) => c > a0 && c < a1).length;
-  return between >= 2 && steps > 0 && agree / steps >= 0.7;
+  // a glide is spread over time: no single frame-to-frame jump may carry more than about a third of the movement
+  return between >= 2 && steps > 0 && agree / steps >= 0.7 && maxStep <= 0.35 * span;
 }
 
 export function analyzeFrames(frames, raga, opts = {}) {
@@ -120,7 +121,7 @@ export function analyzeFrames(frames, raga, opts = {}) {
     const gap = b.t0 - a.t1;
     if (a.id === b.id || gap > o.meendMax) continue;
     if (isGradualGlide(frames, a, b, o)) {
-      meends.push({ from: a.id, to: b.id, t0: a.t1, t1: b.t0, dur: gap, span: Math.abs((b.id - a.id) * 100) });
+      meends.push({ from: a.id, to: b.id, t0: a.t1, t1: b.t0, dur: gap, span: Math.abs(nearestSwara(frames[b.frameStart].cents, o.tuning).ideal - nearestSwara(frames[a.frameEnd].cents, o.tuning).ideal) });
     }
   }
   // 5. stats

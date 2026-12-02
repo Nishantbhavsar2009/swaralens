@@ -70,6 +70,26 @@ ok('M5: Stop cancels a pending mic start', !st1.running && st1.source === null &
 await q.click('#btnMic'); await q.click('.demo[data-i="0"]'); await q.waitForTimeout(500); await q.evaluate(() => window.__resolveMic()); await q.waitForTimeout(800);
 const st2 = await q.evaluate(() => ({ source: window.__swara.source }));
 ok('M5: demo started while mic pending is not replaced by late permission', st2.source === 'play', JSON.stringify(st2));
+// R1: Stop while a demo is still downloading must not restart it; the newest click wins when downloads finish out of order
+const d1 = await newPage();
+await d1.route('**/demo/yaman-clean.wav', async (r) => { await new Promise((x) => setTimeout(x, 2500)); r.continue(); });
+await d1.click('.demo[data-i="0"]'); await d1.waitForTimeout(300); await d1.click('#btnStop'); await d1.waitForTimeout(3500);
+const r1 = await d1.evaluate(() => ({ running: window.__swara.running, source: window.__swara.source }));
+ok('R1: Stop during demo download keeps it stopped', !r1.running && r1.source === null, JSON.stringify(r1));
+const d2 = await newPage();
+await d2.route('**/demo/yaman-clean.wav', async (r) => { await new Promise((x) => setTimeout(x, 2500)); r.continue(); });
+await d2.click('.demo[data-i="0"]'); await d2.waitForTimeout(200); await d2.click('.demo[data-i="1"]'); await d2.waitForTimeout(4000);
+const r2 = await d2.evaluate(() => ({ raga: document.getElementById('raga').value, source: window.__swara.source }));
+ok('R1: older slow demo does not override the newer one', r2.raga === 'bhupali' && r2.source === 'play', JSON.stringify(r2));
+// R2: during the held Ma of demo 2, once the HUD shows red it must stay red (no flicker back to "not held yet")
+const h = await newPage(); await h.click('.demo[data-i="1"]'); await h.waitForTimeout(5000);
+const samples = await h.evaluate(() => new Promise((res) => { const out = []; const t0 = performance.now(); const f = () => { const b = document.getElementById('bigSwara'); out.push([b.textContent, b.className]); if (performance.now() - t0 < 1800) requestAnimationFrame(f); else res(out); }; f(); }));
+const firstSlip = samples.findIndex(([t, c]) => t === 'Ma' && c.includes('slip'));
+const flicker = samples.slice(Math.max(0, firstSlip)).slice(0, 12).some(([t, c]) => t === 'Ma' && !c.includes('slip'));
+ok('R2: held wrong note stays red on consecutive frames', firstSlip >= 0 && !flicker, `firstSlip=${firstSlip} samples=${samples.length}`);
+// repeated export x3
+for (let k = 0; k < 3; k++) { const [d] = await Promise.all([h.waitForEvent('download'), h.click('#btnExport')]); if (!d.suggestedFilename().endsWith('.png')) ok('export ' + k, false); }
+ok('export x3 downloads', true);
 // presenter mode still shows the status line
 await q.keyboard.press('p'); ok('presenter mode keeps status visible', await q.locator('#status').isVisible()); await q.keyboard.press('p');
 // mobile layout: river must not overlap the controls

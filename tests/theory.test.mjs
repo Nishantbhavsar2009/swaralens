@@ -54,7 +54,7 @@ test('M3: omitted swaras are a subset of the outside-scale set; sampurna ragas o
     for (const k of omittedKeys(r)) assert.ok(out.includes(k), r.name + ' omitted ' + k);
     assert.equal(omittedKeys(r).length + outsideVariantKeys(r).length, out.length);
   }
-  assert.equal(omittedKeys(RAGAS.kafi).length, 0); assert.equal(omittedKeys(RAGAS.bhairav).length, 0); assert.equal(omittedKeys(RAGAS.yaman).join(''), 'm');
+  assert.equal(omittedKeys(RAGAS.kafi).length, 0); assert.equal(omittedKeys(RAGAS.bhairav).length, 0); assert.equal(omittedKeys(RAGAS.yaman).length, 0);
   assert.ok(/strict|basic/i.test(RAGAS.kafi.note) && /touch|context/i.test(RAGAS.kafi.note));
   assert.ok(/Pa/.test(RAGAS.yaman.note) && /recognised/.test(RAGAS.yaman.note));
   assert.ok(!/some traditions give Pa/i.test(RAGAS.durga.note));

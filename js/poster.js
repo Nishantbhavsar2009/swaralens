@@ -3,7 +3,7 @@ import { drawRiver, COLORS } from './river.js';
 import { SWARAS } from './swara.js';
 
 export function renderPoster(session, raga, tuning, analysis) {
-  const W = 1600, H = 1080;
+  const W = 1600, H = 1100;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -53,8 +53,10 @@ export function renderPoster(session, raga, tuning, analysis) {
   stats.forEach(([k, v], i) => {
     const x = 60 + i * 300;
     ctx.fillStyle = COLORS.text; ctx.font = '700 40px ui-sans-serif, system-ui, sans-serif'; ctx.fillText(v, x, 1030);
-    ctx.fillStyle = COLORS.dim; ctx.font = '20px ui-sans-serif, system-ui, sans-serif'; ctx.fillText(k, x, 1060);
+    ctx.fillStyle = COLORS.dim; ctx.font = '20px ui-sans-serif, system-ui, sans-serif'; ctx.fillText(k, x, 1058);
   });
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '15px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('Allowed-note adherence = share of held-note time on notes of the raga\'s basic scale (not phrases or direction). Pitch tracked in the browser; demo voices are synthetic.', 60, 1074);
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '16px ui-sans-serif, system-ui, sans-serif'; ctx.textAlign = 'right';
   ctx.fillText('Made with SwaraLens · runs entirely in your browser', W - 60, 60);
   return c;

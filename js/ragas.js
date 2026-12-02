@@ -10,8 +10,8 @@ export const RAGAS = {
     aroha: ['.N', 'R', 'G', 'M', 'D', 'N', "S'"],
     avaroha: ["S'", 'N', 'D', 'P', 'M', 'G', 'R', 'S'],
     vadi: 'G', samvadi: 'N', time: 'First prahar of night (evening, after sunset)',
-    omitted: ['m'],
-    note: 'Plain Yaman uses only tivra Ma (M); shuddha Ma (m) is not part of it. The ascent here omits Pa, a recognised treatment (many teachers also give a Pa-inclusive ascent S R G M P D N S\'); Pa is fine to sing.',
+    omitted: [],
+    note: 'Plain Yaman is a seven-note raga using only tivra Ma (M); shuddha Ma (m) is outside this basic form. The ascent here omits Pa, a recognised treatment (many teachers also give a Pa-inclusive ascent S R G M P D N S\'); Pa is fine to sing.',
     phrase: [
       ['.N', 1.0], ['R', 1.0], ['G', 1.6], ['R', 0.6], ['S', 1.4],
       ['.N', 0.7], ['R', 0.7], ['G', 0.9], ['M', 0.9], ['G', 1.0], ['R', 0.6], ['S', 1.2],

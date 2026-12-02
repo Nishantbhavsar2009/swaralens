@@ -6,6 +6,7 @@ import { renderMelody, phraseEvents, renderTanpura } from './synth.js';
 import { drawRiver } from './river.js';
 import { renderPoster } from './poster.js';
 import { createGuard } from './micguard.js';
+import { provisional as provisionalStatus, inheritHeld, applyAnalysis } from './hud.js';
 const micGuard = createGuard();
 
 const $ = (id) => document.getElementById(id);
@@ -89,16 +90,20 @@ function playBuffer(buf, label) {
 }
 let demosReady = Promise.resolve();
 async function playDemo(i) {
+  const token = micGuard.supersede(); // newer source choice: invalidates pending mic permission and older demo downloads
   await demosReady; // a click right after page load waits for the demo list
+  if (!micGuard.isCurrent(token)) return;
   const d = S.demos[i]; if (!d) { status('Demo list unavailable: check your connection and reload.'); return; }
   ensureAudio(); status('Loading ' + d.title + '...');
   try {
     const ab = await (await fetch('demo/' + d.file)).arrayBuffer();
+    if (!micGuard.isCurrent(token)) return; // Stop / Clear / another source was chosen while downloading
     const buf = await ctx.decodeAudioData(ab);
+    if (!micGuard.isCurrent(token)) return;
     setSa(d.sa, 'Demo voice'); setRaga(d.raga);
     playBuffer(buf, d.title);
     status('Playing demo: ' + d.title + '. ' + d.blurb);
-  } catch (e) { status('Could not load demo: ' + e.message); }
+  } catch (e) { if (micGuard.isCurrent(token)) status('Could not load demo: ' + e.message); }
 }
 function playReference() {
   ensureAudio();
@@ -138,19 +143,7 @@ function setSa(freq, why) {
 function setTuning(t) { S.tuning = t; restyleAll(); }
 
 /* ---------------- analysis & styling ---------------- */
-function provisional(f) {
-  if (f.cents == null) return;
-  const n = nearestSwara(f.cents, S.tuning);
-  f.st0 = Math.abs(n.off) > DEFAULTS.zone || !S.raga.allowedSet.has(n.slot) ? 'neutral' : Math.abs(n.off) > DEFAULTS.inTune ? 'off' : 'ok';
-}
-function applyAnalysis(frames, a) {
-  for (const f of frames) f.st = f.st0;
-  for (const n of a.notes) {
-    const st = !n.inRaga ? 'slip' : !n.inTune ? 'off' : 'ok';
-    for (let k = n.frameStart; k <= n.frameEnd; k++) frames[k].st = st;
-  }
-  for (const m of a.meends) for (const f of frames) if (f.t > m.t0 && f.t < m.t1 && f.cents != null) f.st = 'glide';
-}
+const provisional = (f) => provisionalStatus(f, S.raga, S.tuning);
 const opts = () => ({ tuning: S.tuning });
 function restyleAll() { S.frames.forEach(provisional); refreshAnalysis(true); }
 function refreshAnalysis(full) {
@@ -169,7 +162,7 @@ function refreshAnalysis(full) {
   for (const nt of a.notes) {
     if (!nt.inRaga && lastT - nt.t1 < 0.4) {
       const key = nt.t0.toFixed(1);
-      if (!S.announced.has(key)) { S.announced.add(key); banner(`${S.raga.omitted.length ? 'Varjit' : 'Outside basic scale'}: ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false); }
+      if (!S.announced.has(key)) { S.announced.add(key); banner(`${slipWord(nt.slot)}: ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false); }
     }
   }
   return a;
@@ -190,6 +183,7 @@ function pushFrame(t, freq, level) {
     if (Math.abs(f.cents - m) > 150) { f.cents = m; f.freq = S.sa * Math.pow(2, m / 1200); }
   }
   provisional(f);
+  inheritHeld(S.frames[S.frames.length - 1], f); // keeps a held-note classification across frames between analysis updates
   S.frames.push(f);
   if (S.frames.length > MAX_FRAMES) S.frames.splice(0, 3000); // oldest frames dropped: see README limits
   if (f.cents != null) {
@@ -262,9 +256,10 @@ function render(tNow) {
   }
 }
 let chipKey = '';
+const slipWord = (slot) => (S.raga.omitted.includes(SWARAS[slot].key) ? 'Varjit' : 'Outside basic scale');
 function renderChips(n, head) {
   const a = S.tail, chips = [];
-  if (head.st === 'slip') chips.push([`${S.raga.omitted.length ? 'Varjit' : 'Outside basic scale'} in ${S.raga.name}`, 'bad']); // only once held (same rule as the alert)
+  if (head.st === 'slip') chips.push([`${slipWord(n.slot)} in ${S.raga.name}`, 'bad']); // only once held (same rule as the alert)
   else if (S.raga.allowedSet.has(n.slot)) chips.push([`In ${S.raga.name}`, 'good']);
   else chips.push(['Passing / not held yet', '']);
   if (a && S.frames.length) {
@@ -309,7 +304,8 @@ function renderStats() {
     <dt>Meends</dt><dd>${a.meends.length}</dd>
     <dt>Steadiness</dt><dd>${a.meanSteadiness == null ? '-' : Math.round(a.meanSteadiness) + '/100'}</dd>
     <dt>Intonation</dt><dd>${a.meanAbsOff == null ? '-' : '±' + a.meanAbsOff.toFixed(0) + '¢ avg'}</dd></dl>
-    <div class="bars" aria-label="Time on each swara">${bars}</div><div class="barlabels">${labels}</div>`;
+    <div class="bars" aria-label="Time on each swara">${bars}</div><div class="barlabels">${labels}</div>
+    <p class="small" style="margin:8px 0 0">Adherence = share of held-note time on this raga's basic-scale notes; not phrases or direction. Only the latest ~36,000 frames are kept (minutes, depends on frame rate).</p>`;
 }
 function renderStrip() {
   const a = S.analysis; if (!a) { $('strip').innerHTML = ''; return; }

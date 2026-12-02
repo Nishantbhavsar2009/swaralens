@@ -113,3 +113,43 @@ test('M2: ~5.5 Hz oscillation is classed fast; steady note has none', () => {
   const sig = renderMelody([ev(7, 0, 2.0, { vib: 25, glide: 0.02 })], SA, SR, { vibRate: 5.5 });
   assert.equal(analyzeFrames(track(sig), RAGAS.yaman, { tuning: 'just' }).notes[0].vibrato.kind, 'fast');
 });
+
+// ---- round 2 regression tests (R2, R3) ----
+import { provisional, inheritHeld, applyAnalysis } from '../js/hud.js';
+test('R3: a big jump followed by a short settling ramp is NOT a meend', () => {
+  const cents = [...Array(60).fill(0), 300, 310, 320, 330, ...Array(60).fill(slotCents(4, 0, 'just'))];
+  const a = analyzeFrames(cents.map((c, i) => ({ t: i / 60, cents: c })), RAGAS.yaman, { tuning: 'just' });
+  assert.equal(a.meends.length, 0);
+});
+test('R3: two big jumps are not a meend; a real glide keeps a measured cents span', () => {
+  const T = slotCents(4, 0, 'just');
+  const two = [...Array(60).fill(0), 190, 195, 200, 205, ...Array(60).fill(T)];
+  assert.equal(analyzeFrames(two.map((c, i) => ({ t: i / 60, cents: c })), RAGAS.yaman, { tuning: 'just' }).meends.length, 0);
+  const glide = Array.from({ length: 140 }, (_, i) => ({ t: i / 60, cents: i < 60 ? 0 : i >= 80 ? T : ((i - 60) / 20) * T }));
+  const g = analyzeFrames(glide, RAGAS.yaman, { tuning: 'just' });
+  assert.equal(g.meends.length, 1); assert.ok(Math.abs(g.meends[0].span - T) < 1, 'span in real cents: ' + g.meends[0].span);
+});
+function simulate(centsSeq, raga, analyseEvery = 6) {
+  const frames = [], marks = [];
+  centsSeq.forEach((c, i) => {
+    const f = { t: i / 60, cents: c, st: 'neutral', st0: 'neutral', sw: null };
+    provisional(f, raga, 'just'); inheritHeld(frames[frames.length - 1], f); frames.push(f);
+    if (i % analyseEvery === 0) { const a = analyzeFrames(frames, raga, { tuning: 'just' }); applyAnalysis(frames, a); }
+    marks.push(f.st);
+  });
+  return marks;
+}
+test('R2: a held Ma in Bhupali stays "slip" on every frame after the hold threshold, between analysis updates', () => {
+  const ma = slotCents(5, 0, 'just');
+  const marks = simulate([...Array(30).fill(slotCents(4, 0, 'just')), ...Array(90).fill(ma)], RAGAS.bhupali);
+  const first = marks.indexOf('slip');
+  assert.ok(first > 30 && first < 30 + 24, 'slip appears after the ~150 ms hold: frame ' + first);
+  assert.ok(marks.slice(first).every((m) => m === 'slip'), 'slip persists');
+});
+test('R2: a short passing tone never becomes a slip; correction returns to allowed styling', () => {
+  const T = slotCents(4, 0, 'just'), ma = slotCents(5, 0, 'just');
+  const passing = simulate([...Array(30).fill(T), ...Array(5).fill(ma), ...Array(30).fill(T)], RAGAS.bhupali);
+  assert.ok(!passing.includes('slip'));
+  const fixed = simulate([...Array(30).fill(T), ...Array(40).fill(ma), ...Array(40).fill(T)], RAGAS.bhupali);
+  assert.ok(fixed.includes('slip')); assert.equal(fixed.at(-1), 'ok');
+});

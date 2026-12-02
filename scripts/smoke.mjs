@@ -44,6 +44,11 @@ let p = await newPage();
 await p.screenshot({ path: shots + '/01-home.png' });
 ok('page title', (await p.title()).includes('SwaraLens'));
 ok('5 ragas listed', (await p.locator('#raga option').count()) === 5);
+ok('first screen: hero demo button and colour key visible', await p.locator('#heroDemo').isVisible() && await p.locator('.legend').isVisible());
+{ const hp = await newPage(); await hp.click('#heroDemo'); await hp.waitForTimeout(2500);
+  const st = await hp.evaluate(() => ({ source: window.__swara.source, raga: window.__swara.raga.id || window.__swara.raga.name, frames: window.__swara.frames.length }));
+  ok('hero button starts the Bhupali demo and hides itself', st.source === 'play' && /bhup/i.test(st.raga) && st.frames > 0 && !(await hp.locator('#overlayHint').isVisible()), JSON.stringify(st));
+  await hp.context().close(); }
 // Demo 2: Bhupali with slips
 await p.click('.demo[data-i="1"]');
 await p.waitForTimeout(5500);

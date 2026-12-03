@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwaraLens: InnovArt 2027 live presentation</title>
+<!--
+  Self-contained deck for the 10-minute live slot (about 7 minutes talk, about 3 minutes Q&A).
+  Follows the presentation script in SUBMISSION_PACKAGE.md. No external fonts, scripts or images; the only
+  graphics are original inline SVG drawn for this deck.
+  Keys: Right/Space/PageDown = next, Left/PageUp = back, Home/End, N = speaker notes, F = fullscreen.
+  Edit only with things that are true: do not add users, results or endorsements that have not happened.
+-->
+<style>
+  :root{--bg:#0a0c16;--panel:#12162b;--text:#e8ebff;--dim:#a3a9cf;--gold:#f5c04a;--teal:#3be3c1;--red:#ff4d5e;--amber:#ffb347;--cyan:#6ac8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  .slide{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:6vh 8vw;
+    background:radial-gradient(1200px 700px at 75% -10%,#1a1f45 0%,var(--bg) 60%)}
+  .slide.on{display:flex}
+  h1{font-size:8.5vh;line-height:1.05;margin:0 0 3vh;letter-spacing:-.01em}
+  h2{font-size:6.4vh;line-height:1.1;margin:0 0 4vh;color:var(--gold)}
+  p,li{font-size:3.9vh;line-height:1.35;margin:0 0 2.2vh}
+  ul{margin:0;padding-left:1.1em}
+  .big{font-size:5vh;line-height:1.3}
+  .dim{color:var(--dim)}
+  .tag{display:inline-block;font-size:2.6vh;padding:.5vh 1.4vh;border-radius:99px;border:2px solid var(--amber);color:var(--amber);margin-bottom:3vh;width:fit-content}
+  .k{display:inline-block;width:2.4vh;height:2.4vh;border-radius:50%;vertical-align:middle;margin-right:1vh}
+  .row{display:flex;gap:4vw;align-items:center}
+  .num{font-size:9vh;font-weight:800;color:var(--teal);line-height:1}
+  .cue{border-left:.8vh solid var(--gold);padding:1vh 0 1vh 3vh;margin-top:2vh}
+  footer{position:fixed;left:8vw;right:8vw;bottom:3vh;display:flex;justify-content:space-between;font-size:2.2vh;color:var(--dim);pointer-events:none}
+  .notes{display:none;position:fixed;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;background:#000d;border-top:2px solid var(--gold);padding:2vh 4vw;font-size:2.4vh;line-height:1.4;color:#fff}
+  body.shownotes .slide.on .notes{display:block}
+  svg text{font-family:inherit}
+  @media (prefers-reduced-motion:no-preference){.slide.on>*{animation:in .35s ease-out both}}
+  @keyframes in{from{opacity:0;transform:translateY(1.2vh)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<section class="slide on" aria-label="Slide 1: title">
+  <svg width="120" height="120" viewBox="0 0 32 32" aria-hidden="true" style="height:12vh;width:12vh;margin-bottom:3vh"><path d="M3 20c4-10 8 8 12-2s8 6 12-6" fill="none" stroke="#f5c04a" stroke-width="3" stroke-linecap="round"/></svg>
+  <h1>SwaraLens</h1>
+  <p class="big">See your raga as you sing it.</p>
+  <p class="dim">A free browser tool for Hindustani music practice &middot; swaralens.vercel.app</p>
+  <p class="dim">[Presenter name] &middot; InnovArt 2027</p>
+  <div class="notes">0:00. One sentence only, then go straight to the demo: "SwaraLens draws your singing against the notes of a raga, live in the browser." Have the app open in another tab at ?present, already Cleared, Bhupali selected.</div>
+</section>
+
+<section class="slide" aria-label="Slide 2: the problem">
+  <h2>Between lessons, you can hear a mistake without knowing where it happened.</h2>
+  <p>Sa is the singer's home note. A raga chooses which notes around it are used.</p>
+  <p>Bhupali leaves out <b>Ma</b>. Sing and hold Ma, and you have left the raga's basic scale.</p>
+  <p class="dim">SwaraLens makes that one moment visible: the mistake, the correction, and a picture you can keep.</p>
+  <div class="notes">Keep this under 20 seconds. Explain the colours BEFORE switching to the app, so the audience knows what to watch for.</div>
+</section>
+
+<section class="slide" aria-label="Slide 3: live demo cue">
+  <span class="tag">First example: demo audio is synthetic</span>
+  <h2>Live demo: watch for three colours</h2>
+  <p><span class="k" style="background:var(--teal)"></span>Teal: a note of the raga, in tune</p>
+  <p><span class="k" style="background:var(--amber)"></span>Amber: pitch offset from the selected tuning model</p>
+  <p><span class="k" style="background:var(--red)"></span>Red: a <b>held</b> note outside this basic scale (Ma in Bhupali)</p>
+  <div class="cue"><p>Try example &rarr; Use my voice &rarr; Set Sa &rarr; held Ma &rarr; back to Ga &rarr; Stop &rarr; Export</p></div>
+  <div class="notes">Switch to the app. Press Try example once; point to amber Ga and red Ma; the trace stays. Start your real voice by 0:45: Use my voice, Set Sa from voice (hold 2 s, show the Hz), sing a prepared phrase, deliberately hold Ma, return to Ga. Describe red/green only if they appear. Then Stop and Export THAT session before changing source, and show the PNG.
+  FALLBACK if the mic fails: "The microphone demonstration is unavailable; this is the same detector processing a bundled synthesized file." Use Try example again and label the PNG synthetic.</div>
+</section>
+
+<section class="slide" aria-label="Slide 4: how it works">
+  <h2>How it works (all in the browser)</h2>
+  <svg viewBox="0 0 1600 300" style="width:100%;height:auto;max-height:34vh" role="img" aria-label="Microphone, then pitch relative to Sa, then basic-scale check, then river and image">
+    <g font-size="38" fill="#e8ebff" text-anchor="middle">
+      <rect x="10" y="60" width="330" height="170" rx="26" fill="#12162b" stroke="#2b3262" stroke-width="4"/>
+      <text x="175" y="135">Your voice</text><text x="175" y="185" font-size="28" fill="#a3a9cf">microphone</text>
+      <rect x="430" y="60" width="330" height="170" rx="26" fill="#12162b" stroke="#2b3262" stroke-width="4"/>
+      <text x="595" y="135">Pitch vs Sa</text><text x="595" y="185" font-size="28" fill="#a3a9cf">YIN, in cents</text>
+      <rect x="850" y="60" width="330" height="170" rx="26" fill="#12162b" stroke="#2b3262" stroke-width="4"/>
+      <text x="1015" y="135">Basic scale</text><text x="1015" y="185" font-size="28" fill="#a3a9cf">held &ge; 150 ms</text>
+      <rect x="1270" y="60" width="320" height="170" rx="26" fill="#12162b" stroke="#f5c04a" stroke-width="4"/>
+      <text x="1430" y="135">River + image</text><text x="1430" y="185" font-size="28" fill="#a3a9cf">live, then PNG</text>
+    </g>
+    <g stroke="#f5c04a" stroke-width="6" fill="none" stroke-linecap="round"><path d="M350 145h65m-18-16 18 16-18 16"/><path d="M770 145h65m-18-16 18 16-18 16"/><path d="M1190 145h65m-18-16 18 16-18 16"/></g>
+  </svg>
+  <ul>
+    <li>Classical signal processing (our own YIN implementation), <b>not a trained AI model</b></li>
+    <li>No server, no account: audio never leaves the device</li>
+    <li class="dim">Built with Claude Code and Codex under human direction, review and testing</li>
+  </ul>
+  <div class="notes">"The workflow combines swara-relative lanes, a basic-scale exercise and a shareable picture." We have not compared it task-by-task with tools teachers already use; do not claim superiority.</div>
+</section>
+
+<section class="slide" aria-label="Slide 5: accuracy on synthetic tones">
+  <span class="tag">Synthetic test tones only: not real singers</span>
+  <h2>How accurate is the pitch?</h2>
+  <div class="row">
+    <div><div class="num">0.02&cent;</div><p class="dim">median error, clean synthetic tone</p></div>
+    <div><div class="num">2.7&cent;</div><p class="dim">median error, &plusmn;25&cent; synthetic vibrato</p></div>
+    <div><div class="num">2.7&cent;</div><p class="dim">median error, white noise at 10 dB SNR</p></div>
+  </div>
+  <p>100 cents = one semitone. These numbers say the detector works on clean signals.</p>
+  <p><b>They do not say how it does with a real voice, microphone or room.</b> That is still untested.</p>
+  <div class="notes">Source: docs/ACCURACY.md (npm run accuracy). Mention the qualifier every time you say a number. The 10 dB noise row has a 95th percentile of 27 cents, so noisy rooms are a real risk.</div>
+</section>
+
+<section class="slide" aria-label="Slide 6: limitations">
+  <h2>What it does not do (yet)</h2>
+  <ul>
+    <li>Checks sustained notes against a <b>basic scale</b>, not raga grammar, phrases or expression</li>
+    <li>Meend and oscillation labels are estimates, not judgements of ornament quality</li>
+    <li>Tuning models (just intonation / equal) do not define every swara in every performance</li>
+    <li>Raga data not yet reviewed by a musician; real-singer trials not yet done</li>
+    <li>One melody line at a time; use headphones with the drone</li>
+  </ul>
+  <div class="notes">Current truthful line: "Real-singer trials and teacher review are not yet complete. This deliberate demonstration alone does not establish learning benefit." Replace only with a recorded observation (x/n tasks, independent or prompted, one limitation) from docs/VALIDATION.md.</div>
+</section>
+
+<section class="slide" aria-label="Slide 7: what's next">
+  <h2>What's next</h2>
+  <ul>
+    <li><b>First:</b> a teacher reviews the raga cards and feedback wording</li>
+    <li><b>Then:</b> real singers try the hold-Ma-return-to-Ga task; we publish what fails</li>
+    <li>Record and replay sessions</li>
+    <li>Later: phrase-level feedback and more ragas</li>
+  </ul>
+  <div class="notes">Keep promises small and ordered. Nothing here is done yet.</div>
+</section>
+
+<section class="slide" aria-label="Slide 8: try it">
+  <h1>Try it: swaralens.vercel.app</h1>
+  <p class="big">No sign-up. Press <b>Try example</b>, no microphone needed.</p>
+  <p class="dim">Source (MIT): github.com/Nishantbhavsar2009/swaralens</p>
+  <p class="dim">Demo voices are synthetic. Questions welcome.</p>
+  <div class="notes">Leave this up during Q&A (about 3 minutes). Q&A answers are in SUBMISSION_PACKAGE.md: Is this AI? Can it tell if I sang the raga correctly? How accurate on real singers? Privacy?</div>
+</section>
+
+<footer><span id="where">SwaraLens</span><span id="count"></span></footer>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('on', k === i));
+    document.getElementById('count').textContent = (i + 1) + ' / ' + slides.length;
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('shownotes');
+    else if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
+  });
+  addEventListener('click', (e) => { if (!e.target.closest('.notes')) show(e.clientX < innerWidth / 3 ? i - 1 : i + 1); });
+  show(i);
+</script>
+</body>
+</html>

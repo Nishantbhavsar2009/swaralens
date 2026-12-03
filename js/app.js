@@ -305,7 +305,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function swSpan(k, x) { const s = SWARAS.find((q) => q.key === k); return `<span class="sw${x ? ' x' : ''}">${s.label}</span>`; }
 function renderRagaCard() {
   const r = S.raga, seq = (a) => a.map((t) => { const { slot, oct } = parseNote(t); return `<span class="sw">${esc(swaraLabel(slot, oct))}</span>`; }).join('');
-  $('ragaCard').innerHTML = `<h3>Raga ${esc(r.name)}</h3><dl>
+  $('ragaCard').innerHTML = `<h2>Raga ${esc(r.name)}</h2><dl>
     <dt>Thaat</dt><dd>${r.thaat} · ${r.jati}</dd>
     <dt>Aroha</dt><dd>${seq(r.aroha)}</dd><dt>Avaroha</dt><dd>${seq(r.avaroha)}</dd>
     <dt>Vadi</dt><dd>${swSpan(r.vadi)}</dd><dt>Samvadi</dt><dd>${swSpan(r.samvadi)}</dd>
@@ -315,7 +315,7 @@ function renderRagaCard() {
 }
 function renderStats() {
   const a = S.analysis;
-  if (!a) { $('stats').innerHTML = '<h3>Session</h3><p class="small">Nothing yet. Sing, or play a demo.</p>'; return; }
+  if (!a) { $('stats').innerHTML = '<h2>Session</h2><p class="small">Nothing yet. Sing, or play a demo.</p>'; return; }
   const per = a.perSwara; let mx = 0.001; for (const k in per) mx = Math.max(mx, per[k].time);
   const bars = SWARAS.map((s) => {
     const p = per[s.id], h = p ? Math.max(6, (p.time / mx) * 100) : 4, cls = !p ? 'z' : S.raga.allowedSet.has(s.id) ? '' : 'x';
@@ -323,7 +323,7 @@ function renderStats() {
   }).join('');
   const labels = SWARAS.map((s) => `<span>${s.label}</span>`).join('');
   const pc = (v) => (v == null ? '-' : Math.round(v * 100) + '%');
-  $('stats').innerHTML = `<h3>Session</h3><dl>
+  $('stats').innerHTML = `<h2>Session</h2><dl>
     <dt title="Share of held-note time spent on notes in this raga's basic scale. It does not check phrases, direction or expression.">Allowed-note adherence</dt><dd>${pc(a.ragaAdherence)}</dd>
     <dt>Notes outside scale</dt><dd>${a.slips.length}</dd>
     <dt>Meends</dt><dd>${a.meends.length}</dd>

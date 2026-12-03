@@ -4,7 +4,7 @@
 
 A prepared deliberate Ma → Ga demonstration establishes only that the observed workflow operated. A learner independently noticing and correcting a mistake is a different outcome. Neither a short trial nor successful exports establish learning gains, general pitch accuracy or musical authenticity.
 
-Existing gallery screenshots predate the local round-4 layout changes. No refreshed gallery or new real-use evidence is supplied by this blank log. Primary calibration, **Stop** and **Export session image** are beside the river; secondary demos, reference, drone, tuning, gate and **Clear** are under **More controls & examples**.
+The gallery in `media/gallery/` was refreshed on 3 Dec 2026 from the live site with the round-4 layout (synthetic demo audio only; see its CAPTIONS.md). No real-device, real-microphone or real-singer evidence is supplied by this blank log. Primary calibration, **Stop** and **Export session image** are beside the river; secondary demos, reference, drone, tuning, gate and **Clear** are under **More controls & examples**.
 
 ## A. Intended-release record
 

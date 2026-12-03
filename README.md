@@ -37,7 +37,7 @@ npm run demos        # regenerate demo/*.wav
 npm start            # python3 -m http.server 8080  -> http://localhost:8080
 node scripts/smoke.mjs http://localhost:8080   # headless Chromium end-to-end test (needs playwright-core + a Chromium: set CHROME=/path/to/chrome or run `npx playwright-core install chromium`; screenshots go to $SHOTS_DIR or a temp dir)
 ```
-No build step: static HTML + ES modules. Microphone access needs `https://` or `localhost`.
+No transpilation or framework build is needed to serve the source locally (static HTML + ES modules). The deployed site is different: `npm run build` (`scripts/build.mjs`) packages and validates an allowlisted `dist/` release, and Vercel serves that `dist/` (see `vercel.json`). Microphone access needs `https://` or `localhost`.
 
 ## Architecture
 ```

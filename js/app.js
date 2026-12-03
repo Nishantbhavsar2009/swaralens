@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const WINDOW_S = 10, RANGE = 1900, MAX_FRAMES = 36000; // about 10 minutes at 60 fps
 const S = {
   raga: RAGAS.bhupali, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
-  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), droneOn: false,
+  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), heldAlert: null, droneOn: false,
   captureSa: null, lastAnalysis: 0, lastFull: 0, lastStrip: -1, demos: [], endTimer: null, micStream: null, micNode: null, recent: [],
 };
 window.__swara = S; // exposed for the smoke test and debugging
@@ -46,7 +46,7 @@ function stopSource() {
 }
 function beginSession(source) {
   clearBanner();
-  S.frames = []; S.recent = []; S.announced = new Set(); S.analysis = null; S.tail = null; S.t0 = performance.now() / 1000;
+  S.frames = []; S.recent = []; S.announced = new Set(); S.heldAlert = null; S.analysis = null; S.tail = null; S.t0 = performance.now() / 1000;
   S.source = source; S.running = true; S.base = S.baseShown = -500; S.lastStrip = -1; lastVoiced = null;
   $('overlayHint').style.display = 'none';
 }
@@ -165,11 +165,21 @@ function refreshAnalysis(full) {
   const lastT = S.frames[n - 1].t;
   for (const nt of a.notes) {
     if (!nt.inRaga && lastT - nt.t1 < 0.4) {
-      const key = nt.t0.toFixed(1);
-      if (!S.announced.has(key)) { S.announced.add(key); banner(`${slipWord(nt.slot)}: ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false); }
+      if (continuesHeldAlert(nt, a.notes)) { S.heldAlert.t1 = Math.max(S.heldAlert.t1, nt.t1); continue; }
+      const key = nt.id + '@' + nt.t0.toFixed(2);
+      S.heldAlert = { id: nt.id, t1: nt.t1 }; S.announced.add(key);
+      banner(`${slipWord(nt.slot)}: ${SWARAS[nt.slot].label} is not in ${S.raga.name}`, false);
     }
   }
   return a;
+}
+// One alert per held event. The rolling 8 s slice truncates a long note's start time, so identity is tracked by
+// continuity instead: same swara, no different note in between, and no silence/observation gap over ALERT_REARM_S.
+const ALERT_REARM_S = 0.25;
+function continuesHeldAlert(nt, notes) {
+  const h = S.heldAlert;
+  if (!h || h.id !== nt.id || nt.t0 - h.t1 > ALERT_REARM_S) return false;
+  return !notes.some((o) => o !== nt && o.id !== h.id && o.t1 > h.t1 && o.t0 < nt.t0); // a different note intervened
 }
 let bannerT;
 function clearBanner() {
@@ -204,13 +214,31 @@ function pushFrame(t, freq, level) {
     }
   }
   if (S.captureSa) {
-    if (freq) S.captureSa.f.push(freq);
+    S.captureSa.obs.push({ t, freq: freq || null });
     if (t > S.captureSa.until) {
-      const fs = S.captureSa.f.sort((a, b) => a - b); S.captureSa = null;
-      if (fs.length > 40) { const m = fs[fs.length >> 1]; setSa(m, 'From voice'); status(`Sa set to ${m.toFixed(1)} Hz from your voice.`); banner('Sa set', true); }
+      const obs = S.captureSa.obs; S.captureSa = null;
+      const m = saFromObservations(obs);
+      if (m) { setSa(m, 'From voice'); status(`Sa set to ${m.toFixed(1)} Hz from your voice.`); banner('Sa set', true); }
       else status('Not enough steady voice heard. Hold one note for 2 seconds and try again.');
     }
   }
+}
+// Sa calibration is judged on elapsed audio time, not on how many frames were rendered, so a slow or throttled
+// laptop (15 fps, dropped frames) accepts the same steady note as a 60 fps one. Evidence required: at least
+// SA_MIN_STEADY_S of voiced time within SA_STABLE_CENTS of the median, counting only intervals between consecutive
+// observations no more than DEFAULTS.maxFrameGap apart (suspended or missing time never counts as singing).
+const SA_MIN_STEADY_S = 1.2, SA_STABLE_CENTS = 100, SA_MIN_SAMPLES = 8;
+function saFromObservations(obs) {
+  const voiced = obs.filter((o) => o.freq).map((o) => o.freq).sort((a, b) => a - b);
+  if (voiced.length < SA_MIN_SAMPLES) return null;
+  const med = voiced[voiced.length >> 1];
+  const stable = (o) => o.freq && Math.abs(1200 * Math.log2(o.freq / med)) <= SA_STABLE_CENTS;
+  let steady = 0;
+  for (let i = 1; i < obs.length; i++) {
+    const dt = obs[i].t - obs[i - 1].t;
+    if (dt > 0 && dt <= DEFAULTS.maxFrameGap + 1e-9 && stable(obs[i]) && stable(obs[i - 1])) steady += dt;
+  }
+  return steady >= SA_MIN_STEADY_S ? med : null;
 }
 function tick() {
   requestAnimationFrame(tick);
@@ -380,7 +408,7 @@ function init() {
   $('btnDrone').onclick = () => setDrone(!S.droneOn);
   $('btnStop').onclick = () => { stopSource(); refreshAnalysis(true); status('Stopped.'); };
   $('btnClear').onclick = () => {
-    stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); lastVoiced = null;
+    stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); S.heldAlert = null; lastVoiced = null;
     renderStats(); renderStrip(); $('overlayHint').style.display = '';
     $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = 'your note appears here'; $('bigCents').className = 'bigCents idle';
     $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
@@ -392,7 +420,7 @@ function init() {
   $('btnSa').onclick = async () => {
     if (S.source !== 'mic') await toggleMic();
     if (S.source !== 'mic') return;
-    S.captureSa = { until: performance.now() / 1000 - S.t0 + 2.2, f: [] };
+    S.captureSa = { until: performance.now() / 1000 - S.t0 + 2.2, obs: [] };
     status('Hold your Sa steadily for 2 seconds...');
   };
   document.addEventListener('keydown', (e) => {

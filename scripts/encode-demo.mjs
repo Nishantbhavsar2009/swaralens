@@ -25,9 +25,9 @@ cues.forEach((c, k) => {
 });
 run([...inputs, '-filter_complex', graph.replace(/;$/, ''), '-map', `[${last}]`, ...enc, path.join(dir, 'draft-demo-captioned.mp4')]);
 
-// Hero GIF: 9 s of the Try-example shot (amber Ga, then red held Ma, then Ga), 960 px wide, 12 fps.
+// Hero GIF: 9 s of the Try-example shot (amber Ga, then red held Ma, then Ga), cropped to the river and colour key, 900 px wide, 12 fps.
 const ex = shots.find((s) => s.id === 'example');
-const start = (ex.start + 1.2).toFixed(2);
+const start = (ex.start + 2.6).toFixed(2);
 run(['-ss', start, '-t', '9', '-i', mp4, '-vf',
-  'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', gif]);
+  'crop=1568:882:0:128,fps=12,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', gif]);
 for (const f of [mp4, path.join(dir, 'draft-demo-captioned.mp4'), gif]) console.log(f, (statSync(f).size / 1e6).toFixed(2) + ' MB');

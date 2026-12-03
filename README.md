@@ -9,10 +9,11 @@ It reports intonation in cents, with steadiness for non-oscillating held notes. 
 Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and visualising artistic expression / teaching creative skills).
 
 - **Live demo:** https://swaralens.vercel.app (no sign-up, no server, no keys; audio never leaves your device)
-- **Try it with no microphone:** press the big **Watch a demo** button on the first screen (Bhupali with two deliberate mistakes), or `1`, `2`, `3` for the bundled demo voices, or `R` for the raga's reference phrase. A colour key on the river explains teal / amber / red / blue.
+- **Try it with no microphone:** press **Try example** on the first screen (Bhupali with two deliberate mistakes), or `1`, `2`, `3` for the bundled demo voices, or `R` for the raga's reference phrase. A colour key on the river explains teal / amber / red / blue.
 
-![SwaraLens melody river](shots/03-demo-slips.png)
-![Session export](shots/04-session-poster.png)
+![SwaraLens: the bundled synthetic Bhupali example. Ga drifts flat (amber), a held Ma turns red, then the line returns to Ga](media/hero.gif)
+
+*Above: the live site playing the bundled **synthetic** Bhupali example (not a real singer). More screenshots: [media/gallery](media/gallery/CAPTIONS.md).*
 
 ## What it does
 - Real-time pitch detection in the browser (YIN, Web Audio `AnalyserNode`, ~43 ms window).

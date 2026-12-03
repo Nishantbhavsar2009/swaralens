@@ -51,7 +51,7 @@ await shot(p, '02-varjit-held-ma-red.png');
 // 5. Exported session poster from the same synthetic Bhupali run (after the clip ends).
 await p.waitForTimeout(6000);
 const [download] = await Promise.all([p.waitForEvent('download'), p.click('#btnExport')]);
-const posterRaw = path.join(out, 'raw-session-poster.png');
+const posterRaw = path.join(out, 'session-poster-export-unedited.png');
 await download.saveAs(posterRaw);
 await p.context().close();
 

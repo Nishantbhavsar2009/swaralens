@@ -34,7 +34,7 @@ Only code/content work; owner-only items (registration, video, real voice/mic, t
 - `scripts/smoke.mjs`: export goes through the preview (image 1600 px wide, then Download PNG, still checks 1600×1100 PNG);
   new checks for the teal caption, ok/amber/red captions during the Bhupali example, the denied-mic cause + highlight, and
   "no microphone was found" for `NotFoundError`.
-- Results: see the commit message / final report for exact counts.
+- Results: `npm test` 105/105 (93 before + 12 new). `npm run build` validated `dist/` (no tests/scripts in it). `node scripts/smoke.mjs http://127.0.0.1:8137` against `dist/`: 47/47, 45/47 (only the two known CPU-load "R2 held Ma" checks, load avg ~5), 47/47 on rerun.
 
 ## Not verified
 - Real microphones, a real permission prompt, a real busy-device error or unplugging a headset: all mocked (unit harness and

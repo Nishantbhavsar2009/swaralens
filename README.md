@@ -9,7 +9,7 @@ It reports intonation in cents, with steadiness for non-oscillating held notes. 
 Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and visualising artistic expression / teaching creative skills).
 
 - **Live demo:** https://swaralens.vercel.app (no sign-up, no server, no keys; audio never leaves your device)
-- **Try it with no microphone:** press **Try example** on the first screen (Bhupali with two deliberate mistakes), or `1`, `2`, `3` for the bundled demo voices, or `R` for the raga's reference phrase. A colour key on the river explains teal / amber / red / blue.
+- **Try it with no microphone:** press **Try example** on the first screen (Bhupali with two deliberate mistakes), or `1`, `2`, `3` for the bundled demo voices, or `R` for the raga's reference phrase. A colour key on the river explains teal / amber / red / blue, and the first time each colour appears a short caption on the river names the note behind it (for example "Amber: Ga is in the raga but 32¢ flat of the tuning model").
 
 ![SwaraLens: the bundled synthetic Bhupali example. Ga drifts flat (amber), a held Ma turns red, then the line returns to Ga](media/hero.gif)
 
@@ -25,7 +25,8 @@ Made for **InnovArt 2027: Art and Technology Hack Day** (music / analysing and v
 - Optional synthesised **tanpura** drone (Pa-Sa-Sa-Sa).
 - Soft rings "bloom" where a note settles (decorative only; they do not change any analysis, and are off when the system asks for reduced motion).
 - **Presenter mode** (`P`), fullscreen (`F`), big visuals, keyboard shortcuts, dark theme.
-- **Export session image** (PNG poster of retained history). Press **Stop** before exporting a microphone result.
+- **Export session image** (PNG poster of retained history): it opens as a full-size preview first, then **Download PNG** saves it. Press **Stop** before exporting a microphone result.
+- If the microphone is blocked, missing, busy in another app (e.g. a video call), on an insecure page, or silent, the status line names the likely cause and one fix, and the **Try example** button is highlighted as the no-mic path. A disconnected mic stops listening cleanly.
 - 3 bundled **demo recordings** (synthesised voices, see below) so it demos instantly without a mic.
 
 ## Run locally
@@ -46,6 +47,8 @@ js/swara.js     12 swara slots, tunings, frequency <-> swara mapping
 js/ragas.js     raga data + reference phrases
 js/analysis.js  frames -> notes, meends, oscillation, steadiness, out-of-scale notes, session stats (pure)
 js/micguard.js  guards async mic/demo starts (Stop cancels pending permission/download/decode)
+js/micfail.js   microphone failure and silent-mic guidance (pure)
+js/explain.js   first-occurrence colour captions from the analysed notes (pure)
 js/hud.js       per-frame provisional and held-note display status
 js/synth.js     offline synthesis of sung-like melodies and tanpura (pure)
 js/river.js     canvas melody river renderer   js/poster.js  session image renderer

@@ -36,6 +36,17 @@ Only code/content work; owner-only items (registration, video, real voice/mic, t
   "no microphone was found" for `NotFoundError`.
 - Results: `npm test` 105/105 (93 before + 12 new). `npm run build` validated `dist/` (no tests/scripts in it). `node scripts/smoke.mjs http://127.0.0.1:8137` against `dist/`: 47/47, 45/47 (only the two known CPU-load "R2 held Ma" checks, load avg ~5), 47/47 on rerun.
 
+## Review fixes (ECC code review of this branch, same day)
+- MEDIUM: several colours appearing in one analysis pass (e.g. switching raga mid-session) were marked explained but only
+  one was captioned. Captions are now queued in time order and each stays at least 2.5 s before the next replaces it.
+- MEDIUM: the silent-mic hint stayed after pitch returned; it is now replaced by the normal listening status (other
+  status messages are left alone).
+- LOW: `SecurityError` gets its own message (browser or embedding page policy; open SwaraLens in its own tab); the help
+  dialog is labelled by its heading; the poster's object URL is released when the preview closes; a failed image encode
+  (`toBlob` returning null) shows a message instead of an empty preview.
+- 6 more tests in `tests/round6.test.mjs` (RED first: 7 failing, including the updated SecurityError case). `npm test`
+  111/111; `npm run build` OK; smoke against `dist/` 47/47 on the first run.
+
 ## Not verified
 - Real microphones, a real permission prompt, a real busy-device error or unplugging a headset: all mocked (unit harness and
   Chromium fake device). Safari/Firefox/phones still unverified.

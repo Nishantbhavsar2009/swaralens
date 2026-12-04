@@ -15,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 const WINDOW_S = 10, RANGE = 1900, MAX_FRAMES = 36000; // about 10 minutes at 60 fps
 const S = {
   raga: RAGAS.bhupali, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
-  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), heldAlert: null, droneOn: false, explained: new Set(), silenceShown: null,
+  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), heldAlert: null, droneOn: false, explained: new Set(), captionQueue: [], captionAt: -Infinity, silenceShown: null,
   captureSa: null, lastAnalysis: 0, lastFull: 0, lastStrip: -1, demos: [], endTimer: null, micStream: null, micNode: null, recent: [],
 };
 window.__swara = S; // exposed for the smoke test and debugging
@@ -48,7 +48,7 @@ function stopSource() {
 }
 function beginSession(source) {
   clearBanner();
-  clearCaption(); S.explained = new Set(); S.silenceShown = null;
+  clearCaption(); S.explained = new Set(); S.captionQueue = []; S.silenceShown = null;
   S.frames = []; S.recent = []; S.announced = new Set(); S.heldAlert = null; S.analysis = null; S.tail = null; S.t0 = performance.now() / 1000;
   S.source = source; S.running = true; S.base = S.baseShown = -500; S.lastStrip = -1; lastVoiced = null;
   $('overlayHint').style.display = 'none';
@@ -88,8 +88,9 @@ async function toggleMic() {
   S.micNode = ctx.createMediaStreamSource(stream); S.micNode.connect(analyser);
   beginSession('mic');
   $('btnMic').textContent = 'Stop mic'; $('btnMic').classList.add('live');
-  status('Listening. Press "Set Sa from voice" and hold your Sa for 2 seconds, then sing. Use headphones if the drone is on.');
+  status(LISTENING);
 }
+const LISTENING = 'Listening. Press "Set Sa from voice" and hold your Sa for 2 seconds, then sing. Use headphones if the drone is on.';
 function playBuffer(buf, label) {
   stopSource(); ensureAudio();
   const src = ctx.createBufferSource(); src.buffer = buf;
@@ -177,8 +178,8 @@ function refreshAnalysis(full) {
   applyAnalysis(slice, a);
   S.tail = a;
   const lastT = S.frames[n - 1].t;
-  const fresh = explainNew(a, S.explained, S.raga);
-  if (fresh.length) caption(fresh[fresh.length - 1].text, fresh[fresh.length - 1].kind);
+  S.captionQueue.push(...explainNew(a, S.explained, S.raga));
+  pumpCaption();
   for (const nt of a.notes) {
     if (!nt.inRaga && lastT - nt.t1 < 0.4) {
       if (continuesHeldAlert(nt, a.notes)) { S.heldAlert.t1 = Math.max(S.heldAlert.t1, nt.t1); continue; }
@@ -199,6 +200,14 @@ function continuesHeldAlert(nt, notes) {
 }
 let captionT;
 function clearCaption() { clearTimeout(captionT); $('caption').classList.remove('show'); $('caption').textContent = ''; }
+// Several colours can appear in one analysis pass (e.g. after a raga change): show them in time order, each for at
+// least CAPTION_MIN_S so it can be read.
+const CAPTION_MIN_S = 2.5;
+function pumpCaption() {
+  const now = performance.now() / 1000;
+  if (!S.captionQueue.length || now - S.captionAt < CAPTION_MIN_S) return;
+  const c = S.captionQueue.shift(); S.captionAt = now; caption(c.text, c.kind);
+}
 function caption(msg, kind) {
   const c = $('caption'); c.textContent = msg; c.dataset.kind = kind || ''; c.classList.add('show');
   clearTimeout(captionT); captionT = setTimeout(() => c.classList.remove('show'), 4500);
@@ -207,7 +216,10 @@ function caption(msg, kind) {
 function checkMicSilence(tNow) {
   if (S.source !== 'mic') return;
   const kind = micSilence(S.frames, tNow);
-  if (!kind) { if (S.frames.length && S.frames[S.frames.length - 1].cents != null) S.silenceShown = null; return; }
+  if (!kind) {
+    if (S.silenceShown && S.frames.length && S.frames[S.frames.length - 1].cents != null) { S.silenceShown = null; status(LISTENING); }
+    return;
+  }
   if (kind !== S.silenceShown) { S.silenceShown = kind; status(SILENCE_TEXT[kind]); }
 }
 let bannerT;
@@ -287,6 +299,7 @@ function tick() {
     if (pn - S.lastFull > 700) { S.lastFull = pn; S.analysis = analyzeFrames(S.frames, S.raga, opts()); renderStats(); renderStrip(); }
   }
   render(nowS - S.t0);
+  pumpCaption(); // queued captions still appear after a demo ends
 }
 
 /* ---------------- rendering ---------------- */
@@ -409,6 +422,7 @@ function exportImage() {
   const c = renderPoster(S.frames, S.raga, S.tuning, a);
   const name = `swaralens-${S.raga.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
   c.toBlob((b) => {
+    if (!b) { status('Could not create the session image in this browser. Try again, or take a screenshot of the river.'); return; }
     if (posterUrl) URL.revokeObjectURL(posterUrl);
     posterUrl = URL.createObjectURL(b); posterName = name;
     $('posterImg').src = posterUrl;
@@ -418,6 +432,7 @@ function exportImage() {
 }
 // The poster is shown in-app first (a full-screen moment during a live demo), then saved on request.
 let posterUrl = null, posterName = '';
+function releasePoster() { if (posterUrl) URL.revokeObjectURL(posterUrl); posterUrl = null; $('posterImg').src = ''; }
 function downloadPoster() {
   if (!posterUrl) return;
   const el = document.createElement('a'); el.href = posterUrl; el.download = posterName;
@@ -449,7 +464,7 @@ function init() {
   $('btnStop').onclick = () => { stopSource(); refreshAnalysis(true); status('Stopped.'); };
   $('btnClear').onclick = () => {
     stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); S.heldAlert = null; lastVoiced = null;
-    S.explained = new Set(); S.silenceShown = null; clearCaption(); $('heroDemo').classList.remove('nudge');
+    S.explained = new Set(); S.captionQueue = []; S.silenceShown = null; clearCaption(); $('heroDemo').classList.remove('nudge');
     renderStats(); renderStrip(); $('overlayHint').style.display = '';
     $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = 'your note appears here'; $('bigCents').className = 'bigCents idle';
     $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
@@ -457,6 +472,7 @@ function init() {
   };
   $('btnExport').onclick = exportImage;
   $('posterDownload').onclick = downloadPoster;
+  $('posterView').onclose = releasePoster;
   $('btnPresent').onclick = togglePresent; $('btnFull').onclick = toggleFull;
   $('btnHelp').onclick = () => $('help').showModal();
   $('btnSa').onclick = async () => {

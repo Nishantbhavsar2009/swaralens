@@ -2,7 +2,8 @@
 // and the no-microphone fallback, so a denied or missing mic never leaves a dead end (e.g. on stage).
 const FALLBACK = ' Or press Try example: everything works without a mic.';
 const KINDS = {
-  denied: ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'],
+  denied: ['NotAllowedError', 'PermissionDeniedError'],
+  policy: ['SecurityError'],
   nodevice: ['NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError', 'ConstraintNotSatisfiedError'],
   busy: ['NotReadableError', 'TrackStartError', 'AbortError'],
 };
@@ -10,6 +11,7 @@ const TEXT = {
   insecure: 'Microphone unavailable: this page is not on a secure (https) address, so the browser hides the microphone. Open the https link.',
   unsupported: 'Microphone unavailable: this browser does not offer microphone access here. Try a current Chrome, Edge, Firefox or Safari.',
   denied: 'Microphone unavailable: access is blocked. Allow the microphone in the address-bar site settings, then press Use my voice again.',
+  policy: 'Microphone unavailable: the browser or the page embedding SwaraLens blocks microphone access (a security policy). Open SwaraLens directly in its own tab, or check the site settings.',
   nodevice: 'Microphone unavailable: no microphone was found. Connect or enable one in your system sound settings, then try again.',
   busy: 'Microphone unavailable: it seems to be in use by another app (for example a video call) or the system blocked it. Close the other app or pick another input, then try again.',
 };

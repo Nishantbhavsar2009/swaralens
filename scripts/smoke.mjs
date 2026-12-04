@@ -26,7 +26,10 @@ async function chooseDemo(p, i) {
 }
 async function exportPng(p, name) {
   try {
-    const [download] = await Promise.all([p.waitForEvent('download'), p.click('#btnExport')]);
+    await p.click('#btnExport'); await p.locator('#posterView').waitFor({ state: 'visible' });
+    await p.waitForFunction(() => { const i = document.getElementById('posterImg'); return i.complete && i.naturalWidth === 1600; });
+    const [download] = await Promise.all([p.waitForEvent('download'), p.click('#posterDownload')]);
+    await p.click('#posterView form button');
     const target = path.join(shots, name);
     await download.saveAs(target);
     const png = readFileSync(target);
@@ -58,10 +61,13 @@ ok('first screen: hero demo button and colour key visible', await p.locator('#he
   await hp.context().close(); }
 // Demo 2: Bhupali with slips
 await p.click('#heroDemo');
-await p.waitForTimeout(5500);
+await p.waitForTimeout(2500);
+ok('colour caption explains the first teal note on the river', /^Teal: .* in tune/.test(await p.locator('#caption').textContent()) || (await p.evaluate(() => window.__swara.explained.has('ok'))));
+await p.waitForTimeout(3000);
 await p.screenshot({ path: shots + '/02-demo-live.png' });
 await p.waitForTimeout(6500);
 let s = await summary(p); console.log(JSON.stringify(s));
+ok('demo bhupali: amber and red captions were shown', await p.evaluate(() => ['ok', 'off', 'slip'].every((k) => window.__swara.explained.has(k))));
 ok('demo bhupali: notes found', s && s.notes >= 10, 'notes=' + (s && s.notes));
 ok('demo bhupali: exactly one varjit slip (Ma)', s && s.slips.length === 1 && s.slips[0] === 5);
 ok('demo bhupali: flat Ga flagged', s && s.flat);
@@ -141,8 +147,14 @@ ok('secondary controls open with native keyboard activation, without mic', await
 const denied = await newPage();
 await denied.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test denial', 'NotAllowedError'); }; });
 await denied.click('#btnMic'); await denied.waitForFunction(() => document.getElementById('status').textContent.includes('Microphone unavailable'));
+ok('denied permission explains the cause and highlights the example', /blocked/.test(await denied.locator('#status').textContent())
+  && await denied.locator('#heroDemo').evaluate((b) => b.classList.contains('nudge')));
 await denied.click('#heroDemo'); await denied.waitForFunction(() => window.__swara.source === 'play');
 ok('denied permission retains usable primary example', await denied.locator('#btnMic').isVisible());
+const nomic = await newPage();
+await nomic.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('No device', 'NotFoundError'); }; });
+await nomic.click('#btnMic'); await nomic.waitForFunction(() => document.getElementById('status').textContent.includes('Microphone unavailable'));
+ok('missing microphone is reported as no microphone found', /no microphone was found/.test(await nomic.locator('#status').textContent()));
 // A meaningful river area AND colour key must share the first viewport with the primary actions.
 for (const [width, height] of [[390, 844], [360, 740]]) {
 const m = await newPage(width, height);

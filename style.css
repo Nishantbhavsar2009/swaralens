@@ -24,6 +24,14 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padd
 .banner{position:absolute;left:50%;top:14px;transform:translateX(-50%) scale(.9);padding:10px 22px;border-radius:999px;background:rgba(255,77,94,.92);color:#fff;font-weight:700;font-size:20px;opacity:0;pointer-events:none;transition:.18s;white-space:nowrap}
 .banner.show{opacity:1;transform:translateX(-50%) scale(1)}
 .banner.ok{background:rgba(59,227,193,.92);color:#04241d}
+.caption{position:absolute;left:50%;bottom:14px;transform:translate(-50%,6px);max-width:min(92%,640px);padding:8px 16px;border-radius:12px;background:rgba(10,12,22,.88);border:1px solid #2b3262;color:var(--text);font-size:15px;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.caption.show{opacity:1;transform:translate(-50%,0)}
+.caption[data-kind=ok]{border-color:var(--teal)}.caption[data-kind=off]{border-color:var(--amber)}.caption[data-kind=slip]{border-color:var(--red)}.caption[data-kind=glide]{border-color:var(--cyan)}
+button.nudge{box-shadow:0 0 0 3px rgba(245,192,74,.45);animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{box-shadow:0 0 0 9px rgba(245,192,74,.12)}}
+#posterView{max-width:min(96vw,1200px);padding:16px 18px}#posterView h2{margin:0 0 10px;font-size:18px;color:var(--gold)}
+#posterImg{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;border-radius:8px;background:#05060f}
+.posterActions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}.posterActions form{margin:0}
 .overlayHint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;color:var(--dim);padding:24px;background:radial-gradient(closest-side,rgba(10,12,22,.82),rgba(10,12,22,.35) 70%,transparent)}
 .heroLine{margin:0;font-size:clamp(22px,3.2vw,38px);font-weight:700;color:var(--text);letter-spacing:.2px}
 .heroSub{margin:0;max-width:440px;font-size:14px}
@@ -66,6 +74,7 @@ body.presenter main{grid-template-columns:minmax(0,1fr) 420px}
 body.presenter .bigSwara{font-size:150px}body.presenter .bigCents{font-size:28px}
 body.presenter .controls button{padding:12px 18px;font-size:18px}
 body.presenter .banner{font-size:30px}
+body.presenter .caption{font-size:22px}
 @media (max-width:900px){
   .top{flex:none;gap:8px;padding:8px 12px}.tag{display:none}.brand{font-size:20px}.topbtns{margin-left:auto}
   .topbtns button{padding:6px 10px}.selectors{order:2;width:100%;gap:8px}
@@ -77,7 +86,7 @@ body.presenter .banner{font-size:30px}
   .practiceActions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 12px;gap:6px}.practiceActions button{padding:8px 6px;font-size:14px;min-height:44px}
   #heroDemo,#btnMic,#btnExport{grid-column:span 3}#btnSa{grid-column:span 2}#btnStop{grid-column:span 1}
   .legend{margin:4px 12px 8px;gap:4px 10px;justify-content:flex-start}.riverView{flex:none;height:36vh;min-height:220px}
-  .heroLine{font-size:20px}.heroSub{font-size:13px}.overlayHint{padding:18px;background:rgba(10,12,22,.8)}.banner,body.presenter .banner{font-size:16px;white-space:normal;max-width:95%;text-align:center}
+  .caption,body.presenter .caption{font-size:13px;bottom:8px}.heroLine{font-size:20px}.heroSub{font-size:13px}.overlayHint{padding:18px;background:rgba(10,12,22,.8)}.banner,body.presenter .banner{font-size:16px;white-space:normal;max-width:95%;text-align:center}
   .side{flex-direction:column;min-width:0;overflow:visible}.side>*{min-width:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

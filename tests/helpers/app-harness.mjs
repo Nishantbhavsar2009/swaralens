@@ -8,6 +8,8 @@ import * as analysis from '../../js/analysis.js';
 import * as synth from '../../js/synth.js';
 import * as hud from '../../js/hud.js';
 import { createGuard } from '../../js/micguard.js';
+import * as micfail from '../../js/micfail.js';
+import * as explain from '../../js/explain.js';
 
 export function deferred() {
   let resolve, reject;
@@ -16,7 +18,7 @@ export function deferred() {
 }
 export const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
-export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
+export function appHarness({ manifest, fetchDemo, decode, getUserMedia, noMediaDevices } = {}) {
   const elements = new Map(), starts = [], timers = new Map(), listeners = new Map();
   let nextTimer = 1;
   let clock = 0;
@@ -43,10 +45,10 @@ export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
   }
   const document = { getElementById: $, body: element(), createElement: element, querySelectorAll: () => [], addEventListener: (type, fn) => listeners.set(type, fn) };
   const context = vm.createContext({
-    ...pitch, ...swara, ...ragas, ...analysis, ...synth, ...hud,
+    ...pitch, ...swara, ...ragas, ...analysis, ...synth, ...hud, ...micfail, ...explain,
     provisionalStatus: hud.provisional, createGuard, drawRiver() {}, renderPoster() {},
     window: { AudioContext }, document,
-    navigator: { mediaDevices: { getUserMedia: getUserMedia || (() => Promise.reject({ name: 'NotAllowedError' })) } },
+    navigator: noMediaDevices ? {} : { mediaDevices: { getUserMedia: getUserMedia || (() => Promise.reject({ name: 'NotAllowedError' })) } },
     performance: { now: () => clock * 1000 }, requestAnimationFrame() {},
     setTimeout(fn) { const id = nextTimer++; timers.set(id, fn); return id; },
     clearTimeout(id) { timers.delete(id); }, location: { search: '' }, URLSearchParams,
@@ -55,7 +57,7 @@ export function appHarness({ manifest, fetchDemo, decode, getUserMedia } = {}) {
       : fetchDemo ? fetchDemo(url) : Promise.resolve({ arrayBuffer: async () => new ArrayBuffer(1) }),
   });
   const source = readFileSync(new URL('../../js/app.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
-  vm.runInContext(source + '\nglobalThis.app = { S, playDemo, toggleMic, playReference, stopSource, beginSession, pushFrame, refreshAnalysis, render, setRaga, setSa, setTuning, slipWord };', context);
+  vm.runInContext(source + '\nglobalThis.app = { S, playDemo, toggleMic, playReference, stopSource, beginSession, pushFrame, refreshAnalysis, render, setRaga, setSa, setTuning, slipWord, checkMicSilence };', context);
   return { ...context.app, $, starts, timers, now(t) { clock = t; }, clear() { $('btnClear').onclick(); },
     key(key, tag) {
       const e = { key, target: { matches: (selectors) => selectors.split(',').includes(tag) }, prevented: false, preventDefault() { this.prevented = true; } };

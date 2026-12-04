@@ -133,7 +133,7 @@ test('first-use actions share the existing demo/mic paths and default to the Bhu
 });
 test('denied first-use microphone leaves a usable labelled example fallback', async () => {
   const h = appHarness(); await h.$('btnMic').onclick();
-  assertIdle(h); assert.match(h.$('status').textContent, /Microphone unavailable.*demo/);
+  assertIdle(h); assert.match(h.$('status').textContent, /Microphone unavailable.*Try example/);
   assert.equal(h.$('btnMic').textContent, 'Use my voice');
   await h.$('heroDemo').onclick(); assert.equal(h.S.source, 'play');
 });

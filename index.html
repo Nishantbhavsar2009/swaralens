@@ -44,6 +44,7 @@
     <div class="riverView">
     <canvas id="river" aria-label="Melody river: your pitch over time against the raga's swaras" role="img"></canvas>
     <div id="banner" class="banner" role="alert" aria-live="assertive"></div>
+    <div id="caption" class="caption" aria-live="polite"></div>
     <div id="overlayHint" class="overlayHint">
       <p class="heroLine">Your pitch becomes a river.</p>
       <p class="heroSub">Choose <b>Try example</b> above to hear a synthetic Bhupali phrase, or <b>Use my voice</b>, then <b>Set Sa from voice</b>.</p>
@@ -88,7 +89,8 @@
     <li>The opening exercise selects Bhupali. Pick a raga and set Sa: either choose it in the Sa menu, or press <b>Use my voice</b>, allow access, then press <b>Set Sa from voice</b> and hold your Sa steadily for 2 seconds (the menu then shows the detected Hz). Expand <b>More controls &amp; examples</b> for tuning, microphone gate, secondary demos and reference playback.</li>
     <li>Just intonation and equal temperament are reference tuning models, not definitive pitches for every swara in every performance.</li>
     <li>Reference playback is our original illustrative phrase: listen, then practise singing it back. The app does not compare your phrase with the reference.</li>
-    <li>Press <b>Stop</b> after a microphone result, then export before starting another source. The poster and statistics cover retained history: at most 36,000 frames (about 10 minutes at 60 fps or 5 at 120 fps), with older frames dropped.</li>
+    <li>The first time each colour appears, a caption on the river explains it using the note just analysed.</li>
+    <li>Press <b>Stop</b> after a microphone result, then export (a preview opens; <b>Download PNG</b> saves it) before starting another source. The poster and statistics cover retained history: at most 36,000 frames (about 10 minutes at 60 fps or 5 at 120 fps), with older frames dropped.</li>
     <li>Use <b>headphones</b> if you play the drone with the mic on. Quiet room, mic 15-30 cm away.</li>
     <li>Shortcuts: <kbd>Space</kbd> mic, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> demos, <kbd>R</kbd> reference phrase, <kbd>D</kbd> drone, <kbd>P</kbd> presenter, <kbd>F</kbd> fullscreen, <kbd>E</kbd> export, <kbd>C</kbd> clear.</li>
     <li>Demos are synthetic voices generated in code (not real recordings). Audio never leaves your device.</li>
@@ -96,6 +98,15 @@
   </ul>
   <p class="small">Built with Claude Code and Codex; the team reviewed, directed and tested all code.</p>
   <form method="dialog"><button class="primary">Close</button></form>
+</dialog>
+
+<dialog id="posterView" aria-labelledby="posterTitle">
+  <h2 id="posterTitle">Your session as an image</h2>
+  <img id="posterImg" alt="Session poster: the melody river for this session over the raga's swaras, with time on each swara and the session statistics">
+  <div class="posterActions">
+    <button id="posterDownload" class="primary" type="button">Download PNG</button>
+    <form method="dialog"><button>Close</button></form>
+  </div>
 </dialog>
 
 <script type="module" src="js/app.js"></script>

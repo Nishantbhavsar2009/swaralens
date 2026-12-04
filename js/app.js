@@ -7,13 +7,15 @@ import { drawRiver } from './river.js';
 import { renderPoster } from './poster.js';
 import { createGuard } from './micguard.js';
 import { provisional as provisionalStatus, inheritHeld, applyAnalysis } from './hud.js';
+import { micFailure, micSilence, SILENCE_TEXT } from './micfail.js';
+import { explainNew } from './explain.js';
 const micGuard = createGuard();
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_S = 10, RANGE = 1900, MAX_FRAMES = 36000; // about 10 minutes at 60 fps
 const S = {
   raga: RAGAS.bhupali, sa: 146.83, tuning: 'just', frames: [], t0: 0, running: false, source: null, srcNode: null,
-  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), heldAlert: null, droneOn: false,
+  gate: 0.008, base: -500, baseShown: -500, analysis: null, tail: null, announced: new Set(), heldAlert: null, droneOn: false, explained: new Set(), silenceShown: null,
   captureSa: null, lastAnalysis: 0, lastFull: 0, lastStrip: -1, demos: [], endTimer: null, micStream: null, micNode: null, recent: [],
 };
 window.__swara = S; // exposed for the smoke test and debugging
@@ -46,6 +48,7 @@ function stopSource() {
 }
 function beginSession(source) {
   clearBanner();
+  clearCaption(); S.explained = new Set(); S.silenceShown = null;
   S.frames = []; S.recent = []; S.announced = new Set(); S.heldAlert = null; S.analysis = null; S.tail = null; S.t0 = performance.now() / 1000;
   S.source = source; S.running = true; S.base = S.baseShown = -500; S.lastStrip = -1; lastVoiced = null;
   $('overlayHint').style.display = 'none';
@@ -58,19 +61,30 @@ async function toggleMic() {
   status('Waiting for microphone permission... (press Stop to cancel)');
   $('btnMic').textContent = 'Starting...';
   let stream;
+  const env = { hasApi: !!navigator.mediaDevices?.getUserMedia, secure: window.isSecureContext !== false };
   try {
+    if (!env.hasApi) throw new TypeError('getUserMedia unavailable');
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
   } catch (e) {
     micGuard.finish(token);
     if (micGuard.isCurrent(token)) {
       $('btnMic').textContent = 'Use my voice';
-      status('Microphone unavailable (' + (e.name || 'error') + '). Allow mic access in the browser, or use a demo: everything works without a mic.');
+      status(micFailure(e, env).message);
+      $('heroDemo').classList.add('nudge'); // point at the no-mic path
     }
     return;
   }
   micGuard.finish(token);
   if (!micGuard.isCurrent(token)) { stream.getTracks().forEach((t) => t.stop()); return; } // user pressed Stop / chose a demo meanwhile
+  $('heroDemo').classList.remove('nudge');
   S.micStream = stream;
+  stream.getTracks().forEach((t) => { // unplugged headset, revoked permission, or another app took the device
+    t.onended = () => {
+      if (S.micStream !== stream) return;
+      stopSource(); refreshAnalysis(true);
+      status('The microphone disconnected, so listening stopped. Reconnect it and press Use my voice, or press Try example.');
+    };
+  });
   S.micNode = ctx.createMediaStreamSource(stream); S.micNode.connect(analyser);
   beginSession('mic');
   $('btnMic').textContent = 'Stop mic'; $('btnMic').classList.add('live');
@@ -163,6 +177,8 @@ function refreshAnalysis(full) {
   applyAnalysis(slice, a);
   S.tail = a;
   const lastT = S.frames[n - 1].t;
+  const fresh = explainNew(a, S.explained, S.raga);
+  if (fresh.length) caption(fresh[fresh.length - 1].text, fresh[fresh.length - 1].kind);
   for (const nt of a.notes) {
     if (!nt.inRaga && lastT - nt.t1 < 0.4) {
       if (continuesHeldAlert(nt, a.notes)) { S.heldAlert.t1 = Math.max(S.heldAlert.t1, nt.t1); continue; }
@@ -180,6 +196,19 @@ function continuesHeldAlert(nt, notes) {
   const h = S.heldAlert;
   if (!h || h.id !== nt.id || nt.t0 - h.t1 > ALERT_REARM_S) return false;
   return !notes.some((o) => o !== nt && o.id !== h.id && o.t1 > h.t1 && o.t0 < nt.t0); // a different note intervened
+}
+let captionT;
+function clearCaption() { clearTimeout(captionT); $('caption').classList.remove('show'); $('caption').textContent = ''; }
+function caption(msg, kind) {
+  const c = $('caption'); c.textContent = msg; c.dataset.kind = kind || ''; c.classList.add('show');
+  clearTimeout(captionT); captionT = setTimeout(() => c.classList.remove('show'), 4500);
+}
+// Mic on but no pitch for a while: say why (no signal vs. no clear pitch) once per silent stretch.
+function checkMicSilence(tNow) {
+  if (S.source !== 'mic') return;
+  const kind = micSilence(S.frames, tNow);
+  if (!kind) { if (S.frames.length && S.frames[S.frames.length - 1].cents != null) S.silenceShown = null; return; }
+  if (kind !== S.silenceShown) { S.silenceShown = kind; status(SILENCE_TEXT[kind]); }
 }
 let bannerT;
 function clearBanner() {
@@ -252,6 +281,7 @@ function tick() {
       if (r && r.clarity > 0.82) freq = r.freq;
     }
     pushFrame(nowS - S.t0, freq, level);
+    checkMicSilence(nowS - S.t0);
     const pn = performance.now();
     if (pn - S.lastAnalysis > 100) { S.lastAnalysis = pn; refreshAnalysis(false); }
     if (pn - S.lastFull > 700) { S.lastFull = pn; S.analysis = analyzeFrames(S.frames, S.raga, opts()); renderStats(); renderStrip(); }
@@ -377,12 +407,22 @@ function exportImage() {
   if (!S.frames.length) { status('Nothing to export yet: sing or play a demo first.'); return; }
   const a = analyzeFrames(S.frames, S.raga, opts());
   const c = renderPoster(S.frames, S.raga, S.tuning, a);
+  const name = `swaralens-${S.raga.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
   c.toBlob((b) => {
-    const url = URL.createObjectURL(b), el = document.createElement('a');
-    el.href = url; el.download = `swaralens-${S.raga.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
-    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-    status('Session image saved: ' + el.download);
+    if (posterUrl) URL.revokeObjectURL(posterUrl);
+    posterUrl = URL.createObjectURL(b); posterName = name;
+    $('posterImg').src = posterUrl;
+    if (!$('posterView').open) $('posterView').showModal();
+    status('Session image ready. Download it from the preview.');
   }, 'image/png');
+}
+// The poster is shown in-app first (a full-screen moment during a live demo), then saved on request.
+let posterUrl = null, posterName = '';
+function downloadPoster() {
+  if (!posterUrl) return;
+  const el = document.createElement('a'); el.href = posterUrl; el.download = posterName;
+  document.body.appendChild(el); el.click(); el.remove();
+  status('Session image saved: ' + posterName);
 }
 const togglePresent = () => document.body.classList.toggle('presenter');
 function toggleFull() {
@@ -409,12 +449,14 @@ function init() {
   $('btnStop').onclick = () => { stopSource(); refreshAnalysis(true); status('Stopped.'); };
   $('btnClear').onclick = () => {
     stopSource(); S.frames = []; S.analysis = null; S.tail = null; S.announced = new Set(); S.heldAlert = null; lastVoiced = null;
+    S.explained = new Set(); S.silenceShown = null; clearCaption(); $('heroDemo').classList.remove('nudge');
     renderStats(); renderStrip(); $('overlayHint').style.display = '';
     $('bigSwara').textContent = '-'; $('bigSwara').className = 'bigSwara'; $('bigCents').textContent = 'your note appears here'; $('bigCents').className = 'bigCents idle';
     $('needle').style.left = '50%'; $('chips').innerHTML = ''; chipKey = '';
     clearBanner(); status('Cleared.');
   };
   $('btnExport').onclick = exportImage;
+  $('posterDownload').onclick = downloadPoster;
   $('btnPresent').onclick = togglePresent; $('btnFull').onclick = toggleFull;
   $('btnHelp').onclick = () => $('help').showModal();
   $('btnSa').onclick = async () => {
@@ -425,6 +467,7 @@ function init() {
   };
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('select,input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if ([...document.querySelectorAll('dialog')].some((d) => d.open)) return; // shortcuts never act behind an open dialog
     const k = e.key.toLowerCase();
     if (k === ' ' && e.target.matches('button,summary,a')) return; // preserve native keyboard activation
     if (k === ' ') { e.preventDefault(); toggleMic(); }
